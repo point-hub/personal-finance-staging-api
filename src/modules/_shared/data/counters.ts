@@ -2,9 +2,7 @@ import type { ICounter } from '@/modules/counters/entities/entity';
 
 export const getCounters = (): ICounter[] => {
   return [
-    { name: 'master_supplier_groups', template: 'MAS/SPG/<seq>', seq: 0 },
     { name: 'master_suppliers', template: 'MAS/SP/<seq>', seq: 0 },
-    { name: 'master_customer_groups', template: 'MAS/CSG/<seq>', seq: 0 },
     { name: 'master_customers', template: 'MAS/CS/<seq>', seq: 0 },
     { name: 'master_allocations', template: 'MAS/ALC/<seq>', seq: 0 },
     { name: 'master_chart_of_accounts', template: 'MAS/COA/<seq>', seq: 0 },
