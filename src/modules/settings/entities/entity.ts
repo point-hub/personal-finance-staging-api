@@ -12,45 +12,11 @@ export interface ITableSetting {
  */
 export interface ISettingValues {
   /** UI color theme. */
-  theme?: 'light' | 'dark' | 'system';
+  theme: 'light' | 'dark' | 'system';
   /** Interface language. */
-  language?: 'en' | 'id';
-  /** Whether notifications are enabled. */
-  notifications?: boolean;
-
-  master_supplier_groups_list_table?: ITableSetting
-  master_supplier_groups_audit_table?: ITableSetting
-  master_supplier_groups_history_table?: ITableSetting
-  master_suppliers_list_table?: ITableSetting
-  master_suppliers_audit_table?: ITableSetting
-  master_suppliers_history_table?: ITableSetting
-  master_customer_groups_list_table?: ITableSetting
-  master_customer_groups_audit_table?: ITableSetting
-  master_customer_groups_history_table?: ITableSetting
-  master_allocations_list_table?: ITableSetting
-  master_allocations_audit_table?: ITableSetting
-  master_allocations_history_table?: ITableSetting
-  master_chart_of_accounts_list_table?: ITableSetting
-  master_chart_of_accounts_audit_table?: ITableSetting
-  master_chart_of_accounts_history_table?: ITableSetting
-  finance_bank_payments_list_table?: ITableSetting
-  finance_bank_payments_audit_table?: ITableSetting
-  finance_bank_payments_history_table?: ITableSetting
-  finance_cash_payments_list_table?: ITableSetting
-  finance_cash_payments_audit_table?: ITableSetting
-  finance_cash_payments_history_table?: ITableSetting
-  finance_bank_report_table?: ITableSetting
-  finance_cash_report_table?: ITableSetting
-  accounting_genereal_ledger_table?: ITableSetting
-  users_list_table?: ITableSetting
-  users_audit_table?: ITableSetting
-  users_history_table?: ITableSetting
-  roles_list_table?: ITableSetting
-  roles_audit_table?: ITableSetting
-  roles_history_table?: ITableSetting
-  audit_logs_list_table?: ITableSetting
-  audit_logs_audit_table?: ITableSetting
-  audit_logs_history_table?: ITableSetting
+  language: 'en' | 'id';
+  /** Table setting. */
+  [key: string]: string | ITableSetting;
 }
 
 /** Union of all valid setting keys, e.g. 'theme' | 'language' | 'notifications'. */
