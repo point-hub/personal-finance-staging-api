@@ -5,15 +5,15 @@ export const getSettings = (): ISettingValues[] => {
     {
       'theme': 'light',
       'language': 'en',
-      'master_examples_list_table': {
+      'master_supplier_groups_list_table': {
         page_size: 10,
         columns: {},
       },
-      'master_examples_audit_table': {
+      'master_suppliers_audit_table': {
         page_size: 10,
         columns: {},
       },
-      'master_examples_history_table': {
+      'master_supplier_groups_history_table': {
         page_size: 10,
         columns: {},
       },

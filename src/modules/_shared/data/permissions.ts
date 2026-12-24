@@ -28,6 +28,13 @@ export const getPermissions = (): string[] => {
     'master': ['module'],
     'master:supplier-groups': ['module', 'read', 'create', 'update', 'delete'],
     'master:suppliers': ['module', 'read', 'create', 'update', 'delete'],
+    'master:customer-groups': ['module', 'read', 'create', 'update', 'delete'],
+    'master:customers': ['module', 'read', 'create', 'update', 'delete'],
+    'master:allocations': ['module', 'read', 'create', 'update', 'delete'],
+    'master:chart-of-accounts': ['module', 'read', 'create', 'update', 'delete', 'approval'],
+    'finance:bank-payments': ['module', 'read', 'create', 'update', 'delete'],
+    'finance:cash-payments': ['module', 'read', 'create', 'update', 'delete'],
+    'accounting:general-ledger': ['module', 'read'],
   };
 
   return Object.entries(resources).flatMap(([resource, actions]) =>

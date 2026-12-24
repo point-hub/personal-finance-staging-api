@@ -18,9 +18,30 @@ export interface ISettingValues {
   /** Whether notifications are enabled. */
   notifications?: boolean;
 
-  master_examples_list_table?: ITableSetting
-  master_examples_audit_table?: ITableSetting
-  master_examples_history_table?: ITableSetting
+  master_supplier_groups_list_table?: ITableSetting
+  master_supplier_groups_audit_table?: ITableSetting
+  master_supplier_groups_history_table?: ITableSetting
+  master_suppliers_list_table?: ITableSetting
+  master_suppliers_audit_table?: ITableSetting
+  master_suppliers_history_table?: ITableSetting
+  master_customer_groups_list_table?: ITableSetting
+  master_customer_groups_audit_table?: ITableSetting
+  master_customer_groups_history_table?: ITableSetting
+  master_allocations_list_table?: ITableSetting
+  master_allocations_audit_table?: ITableSetting
+  master_allocations_history_table?: ITableSetting
+  master_chart_of_accounts_list_table?: ITableSetting
+  master_chart_of_accounts_audit_table?: ITableSetting
+  master_chart_of_accounts_history_table?: ITableSetting
+  finance_bank_payments_list_table?: ITableSetting
+  finance_bank_payments_audit_table?: ITableSetting
+  finance_bank_payments_history_table?: ITableSetting
+  finance_cash_payments_list_table?: ITableSetting
+  finance_cash_payments_audit_table?: ITableSetting
+  finance_cash_payments_history_table?: ITableSetting
+  finance_bank_report_table?: ITableSetting
+  finance_cash_report_table?: ITableSetting
+  accounting_genereal_ledger_table?: ITableSetting
   users_list_table?: ITableSetting
   users_audit_table?: ITableSetting
   users_history_table?: ITableSetting

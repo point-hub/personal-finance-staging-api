@@ -5,7 +5,13 @@ import { EmailService } from './modules/_shared/services/email.service';
 import ablyRouter from './modules/ably/router';
 import auditLogRouter from './modules/audit-logs/router';
 import counterRouter from './modules/counters/router';
+import financeBankPaymentRouter from './modules/finance/bank-payments/router';
+import financeCashPaymentRouter from './modules/finance/cash-payments/router';
 import healthRouter from './modules/health/router';
+import masterAllocationRouter from './modules/master/allocations/router';
+import masterChartOfAccountRouter from './modules/master/chart-of-accounts/router';
+import masterCustomerGroupRouter from './modules/master/customer-groups/router';
+import masterCustomerRouter from './modules/master/customers/router';
 import masterSupplierGroupRouter from './modules/master/supplier-groups/router';
 import masterSupplierRouter from './modules/master/suppliers/router';
 import permissionRouter from './modules/permissions/router';
@@ -39,6 +45,13 @@ export default async function (baseRouterInput: IBaseRouterInput) {
   app.use('/v1/roles', await roleRouter(baseRouterInput));
   app.use('/v1/master/supplier-groups', await masterSupplierGroupRouter(baseRouterInput));
   app.use('/v1/master/suppliers', await masterSupplierRouter(baseRouterInput));
+  app.use('/v1/master/customer-groups', await masterCustomerGroupRouter(baseRouterInput));
+  app.use('/v1/master/customers', await masterCustomerRouter(baseRouterInput));
+  app.use('/v1/master/chart-of-accounts', await masterChartOfAccountRouter(baseRouterInput));
+  app.use('/v1/master/allocations', await masterAllocationRouter(baseRouterInput));
+  app.use('/v1/finance/cash-payments', await financeCashPaymentRouter(baseRouterInput));
+  app.use('/v1/finance/bank-payments', await financeBankPaymentRouter(baseRouterInput));
+
 
   /**
    * Rendered email templates
