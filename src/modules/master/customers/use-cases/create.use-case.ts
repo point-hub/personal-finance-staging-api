@@ -124,6 +124,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       updated_at: new Date(),
       updated_by_id: input.authUser._id,
     });
+    console.log(masterCustomerEntity.data);
 
     log.debug('Validating unique code field.');
     const uniqueCodeErrors = await this.deps.uniqueValidationService.validate(MASTER_CUSTOMERS_MODULE.COLLECTION, { code: input.data.code });
