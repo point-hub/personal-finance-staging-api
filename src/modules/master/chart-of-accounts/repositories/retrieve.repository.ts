@@ -20,9 +20,16 @@ export interface IRetrieveRepository {
 }
 
 /**
+ * Summary of a related account.
+ */
+export type IAccountReference = Pick<IMasterChartOfAccount, '_id' | 'code' | 'name' | 'normal_balance' | 'is_postable'>
+
+/**
  * Represents the output of a retrieved record.
  */
-export type IRetrieveOutput = Omit<IMasterChartOfAccount, 'created_by_id' | 'updated_by_id'> & {
+export type IRetrieveOutput = Omit<IMasterChartOfAccount, 'ancestors' | 'created_by_id' | 'updated_by_id'> & {
+  parent?: IAccountReference
+  ancestors: IAccountReference[]
   created_by: IUserReference
   updated_by: IUserReference
 } & Required<Pick<IMasterChartOfAccount, 'code' | 'name'>>
@@ -60,6 +67,8 @@ export class RetrieveRepository implements IRetrieveRepository {
 
     const pipeline: IPipeline[] = [
       ...this.pipeFilter(_id),
+      ...this.pipeJoinParent(),
+      ...this.pipeJoinAncestors(),
       ...this.pipeJoinUser('created_by'),
       ...this.pipeJoinUser('updated_by'),
       ...this.pipeProject(),
@@ -91,6 +100,84 @@ export class RetrieveRepository implements IRetrieveRepository {
         _id: new ObjectId(_id),
       },
     }];
+  }
+
+  /**
+   * Builds aggregation stages to join the parent account. Root accounts have none.
+   *
+   * @returns MongoDB lookup and unwind stages.
+   */
+  private pipeJoinParent(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
+          localField: 'parent_id',
+          foreignField: '_id',
+          pipeline: [{ $project: this.accountReferenceProjection() }],
+          as: 'parent',
+        },
+      },
+      {
+        $unwind: {
+          path: '$parent',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+  }
+
+  /**
+   * Builds aggregation stages to replace ancestor IDs with account summaries.
+   *
+   * `$lookup` doesn't keep array order, so the result is re-ordered from root to parent.
+   *
+   * @returns MongoDB lookup and field stages.
+   */
+  private pipeJoinAncestors(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
+          localField: 'ancestors',
+          foreignField: '_id',
+          pipeline: [{ $project: this.accountReferenceProjection() }],
+          as: 'ancestor_accounts',
+        },
+      },
+      {
+        $addFields: {
+          ancestors: {
+            $map: {
+              input: { $ifNull: ['$ancestors', []] },
+              as: 'ancestorId',
+              in: {
+                $first: {
+                  $filter: {
+                    input: '$ancestor_accounts',
+                    as: 'account',
+                    cond: { $eq: ['$$account._id', { $toString: '$$ancestorId' }] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  /**
+   * Fields returned for a related account, with the ID as a string.
+   */
+  private accountReferenceProjection() {
+    return {
+      _id: { $toString: '$_id' },
+      code: 1,
+      name: 1,
+      normal_balance: 1,
+      is_postable: 1,
+    };
   }
 
   /**
@@ -147,10 +234,14 @@ export class RetrieveRepository implements IRetrieveRepository {
         $project: {
           _id: 1,
           parent_id: 1,
+          parent: 1,
           ancestors: 1,
           code: 1,
           name: 1,
           account_role: 1,
+          account_role_id: 1,
+          subledger_id: 1,
+          is_private: 1,
           normal_balance: 1,
           is_postable: 1,
           notes: 1,
