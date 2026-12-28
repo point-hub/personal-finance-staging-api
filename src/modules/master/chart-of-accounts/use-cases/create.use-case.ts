@@ -16,6 +16,7 @@ import type { IAuthUser } from '@/modules/users/entities/entity';
 import { MASTER_CHART_OF_ACCOUNTS_MODULE } from '../constants';
 import { CreateMasterChartOfAccountEntity, type ICreateMasterChartOfAccount } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
+import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import { createRules } from '../rules/create.rules';
 
 /**
@@ -45,8 +46,11 @@ export interface IDeps {
   /** Callback for executing operations after a database transaction commits. */
   afterCommit: AfterCommit
 
-  /** Repository for creating an master chartofaccount record. */
+  /** Repository for creating master chartofaccount record. */
   createRepository: ICreateRepository
+
+  /** Repository for retrieve master chartofaccount record. */
+  retrieveRawRepository: IRetrieveRawRepository
 
   /** Service for publishing realtime events. */
   ablyService: IAblyService
@@ -109,10 +113,25 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: validationErrors });
     }
 
+    const parent = input.data.parent_id
+      ? await this.deps.retrieveRawRepository.handle(input.data.parent_id)
+      : null;
+
+    if (input.data.parent_id && !parent) {
+      // addErrors({ parent_id: ['The parent account was not found.'] });
+    } else if (parent?.is_postable) {
+      // addErrors({ parent_id: ['The parent account must be a group.'] });
+    }
+
     log.debug('Normalizes data.');
     const masterChartOfAccountEntity = new CreateMasterChartOfAccountEntity({
+      parent_id: parent?._id,
+      ancestors: parent ? [...(parent.ancestors ?? []), parent._id!] : [],
       code: input.data.code,
       name: input.data.name,
+      account_role: input.data.account_role,
+      normal_balance: parent?.normal_balance ?? input.data.normal_balance,
+      is_postable: input.data.is_postable ?? false,
       notes: input.data.notes,
       is_archived: false,
       created_at: new Date(),

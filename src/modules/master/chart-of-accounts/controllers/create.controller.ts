@@ -11,6 +11,7 @@ import { handleDuplicateRequest } from '@/modules/idempotency/helpers/handle-dup
 import { buildIdempotencyService } from '@/modules/idempotency/services/idempotency.service';
 
 import { CreateRepository } from '../repositories/create.repository';
+import { RetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import { CreateUseCase } from '../use-cases/create.use-case';
 
 /**
@@ -53,6 +54,7 @@ export const createController: IController = async (controllerInput: IController
         ablyService: AblyService,
         auditLogService: new AuditLogService(controllerInput.database, { session }),
         createRepository: new CreateRepository(controllerInput.database, { session }),
+        retrieveRawRepository: new RetrieveRawRepository(controllerInput.database, { session }),
         codeGeneratorService: new CodeGeneratorService(controllerInput.database, { session }),
         uniqueValidationService: new UniqueValidationService(controllerInput.database, { session }),
         schemaValidationService: SchemaValidationService,
