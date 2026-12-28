@@ -58,6 +58,7 @@ export class RetrieveRepository implements IRetrieveRepository {
       ...this.pipeFilter(_id),
       ...this.pipeJoinUser('created_by'),
       ...this.pipeJoinUser('updated_by'),
+      ...this.pipeJoinGroup(),
       ...this.pipeProject(),
     ];
 
@@ -130,6 +131,39 @@ export class RetrieveRepository implements IRetrieveRepository {
   }
 
   /**
+   * Builds aggregation stages to join the supplier group from the
+   * `master_supplier_groups` collection.
+   *
+   * Matches the supplier's `group_id` against the group's `_id` and returns
+   * the group's ID and name in the `group` field.
+   *
+   * Preserves the document when no matching group is found.
+   *
+   * @returns MongoDB lookup and unwind stages.
+   */
+  private pipeJoinGroup(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: 'master_supplier_groups',
+          let: { groupId: '$group_id' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$_id', '$$groupId'] } } },
+            { $project: { _id: 1, name: 1 } },
+          ],
+          as: 'group',
+        },
+      },
+      {
+        $unwind: {
+          path: '$group',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+  }
+
+  /**
    * Creates a pipeline stage to format the record output.
    *
    * Selects the required record fields and structures
@@ -144,6 +178,10 @@ export class RetrieveRepository implements IRetrieveRepository {
           _id: 1,
           code: 1,
           name: 1,
+          email: 1,
+          phone: 1,
+          address: 1,
+          group: 1,
           notes: 1,
           is_archived: 1,
           created_at: 1,

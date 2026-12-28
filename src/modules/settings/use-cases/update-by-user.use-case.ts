@@ -11,6 +11,7 @@ import type { IUserAgent } from '@/modules/_shared/types/user-agent.type';
 import { logger } from '@/modules/_shared/utils/logger.utils';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
+import type { ISettingValues } from '../entities/entity';
 import { UpdateSettingEntity } from '../entities/update.entity';
 import type { IUpdateByUserRepository } from '../repositories/update-by-user.repository';
 import { updateRules } from '../rules/update.rules';
@@ -83,7 +84,7 @@ export class UpdateByUserUseCase extends BaseUseCase<IInput, IDeps, ISuccessData
     log.debug('Normalizes data.');
     const settingEntity = new UpdateSettingEntity({
       values: {
-        [input.filter.key]: input.data,
+        [input.filter.key]: input.data as unknown as ISettingValues[string],
       },
       updated_at: new Date(),
       updated_by_id: input.authUser._id,

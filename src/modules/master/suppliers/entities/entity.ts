@@ -14,6 +14,18 @@ export interface IMasterSupplier {
   /** MasterSupplier name. */
   name?: string;
 
+  /** MasterSupplier email. */
+  email?: string;
+
+  /** MasterSupplier phone. */
+  phone?: string;
+
+  /** MasterSupplier address. */
+  address?: string;
+
+  /** MasterSupplier group_id. */
+  group_id?: string;
+
   /** Additional notes about the master supplier. */
   notes?: string;
 

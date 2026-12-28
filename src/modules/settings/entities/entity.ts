@@ -34,7 +34,7 @@ export interface ISetting {
   /** Owner of the settings. Omit for global (app-wide) settings. */
   user_id?: string;
   /** Settings as key-value pairs. */
-  values?: ISettingValues;
+  values?: Partial<ISettingValues>;
   /** Date when the settings were created. */
   created_at?: Date;
   /** User who created the settings. */

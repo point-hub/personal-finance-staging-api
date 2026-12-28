@@ -1,4 +1,3 @@
-import { faker } from '@faker-js/faker';
 import { BaseFactory } from '@point-hub/papi';
 import { type Db } from 'mongodb';
 
@@ -39,7 +38,6 @@ export default class SettingFactory extends BaseFactory<ISetting> {
       values: {
         theme: 'dark',
         language: 'en',
-        notifications: faker.datatype.boolean(),
       },
       created_at: now,
       created_by_id: undefined, // inject

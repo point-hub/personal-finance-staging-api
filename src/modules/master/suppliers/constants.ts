@@ -14,7 +14,7 @@ export const MASTER_SUPPLIERS_MODULE = {
   COLLECTION: 'master_suppliers',
 
   /** Fields that should be converted to MongoDB ObjectId. */
-  OBJECT_ID_FIELDS: ['_id', 'created_by_id', 'updated_by_id'],
+  OBJECT_ID_FIELDS: ['_id', 'group_id', 'created_by_id', 'updated_by_id'],
 
   /** Fields that should be excluded from responses or redacted in audit log records. */
   REDACT_FIELDS: [],
