@@ -1,46 +1,60 @@
-
 import { BaseEntity } from '@/modules/_shared/entity/base.entity';
 
 /**
- * Represents an master chartofaccount document stored in the Master Chart of Accounts: collection.
+ * Represents a chart of accounts document.
  */
 export interface IMasterChartOfAccount {
-  /** Unique master chartofaccount identifier. */
+  /** Unique account identifier. */
   _id?: string;
 
-  /** MasterChartOfAccount code. */
+  /** Identifier of the parent account. Not set for root accounts. */
+  parent_id?: string;
+
+  /** Ancestor account identifiers, ordered from root to parent. */
+  ancestors?: string[];
+
+  /** Unique account code. */
   code?: string;
 
-  /** MasterChartOfAccount name. */
+  /** Account name. */
   name?: string;
 
-  /** Additional notes about the master chartofaccount. */
+  /** Classification of the account's role, used instead of hardcoded codes, names, or IDs. */
+  account_role?: string;
+
+  /** Default balance side of the account. */
+  normal_balance?: 'debit' | 'credit';
+
+  /** Indicates whether journal entries can post directly to the account. */
+  is_postable?: boolean;
+
+  /** Additional notes about the account. */
   notes?: string;
 
-  /** Indicates whether the master chartofaccount is archived. */
+  /** Indicates whether the account is archived. */
   is_archived?: boolean | null | undefined;
 
-  /** Date and time when the master chartofaccount was created. */
+  /** Date and time when the account was created. */
   created_at?: Date;
 
-  /** Identifier of the user who created the master chartofaccount. */
+  /** Identifier of the user who created the account. */
   created_by_id?: string;
 
-  /** Date and time when the master chartofaccount was updated. */
+  /** Date and time when the account was last updated. */
   updated_at?: Date;
 
-  /** Identifier of the user who updated the master chartofaccount. */
+  /** Identifier of the user who last updated the account. */
   updated_by_id?: string;
 }
 
 /**
- * Represents an master chartofaccount entity with normalized document data.
+ * Represents a chart of accounts entity with normalized document data.
  */
 export class MasterChartOfAccountEntity extends BaseEntity<IMasterChartOfAccount> {
   /**
-   * Creates an master chartofaccount entity and normalizes its data.
+   * Creates a chart of accounts entity and normalizes its data.
    *
-   * @param data - MasterChartOfAccount document data.
+   * @param data - Chart of accounts document data.
    */
   constructor(public data: IMasterChartOfAccount) {
     super();

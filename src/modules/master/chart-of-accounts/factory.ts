@@ -7,14 +7,14 @@ import { CreateRepository } from './repositories/create.repository';
 import { CreateManyRepository } from './repositories/create-many.repository';
 
 /**
- * Factory for generating master chartofaccount records.
+ * Factory for generating chart of accounts records.
  *
  * Provides methods to generate and persist single or multiple
- * master chartofaccount records using Faker.
+ * chart of accounts records using Faker.
  */
-export default class MasterChartOfAccountFactory extends BaseFactory < IMasterChartOfAccount > {
+export default class MasterChartOfAccountFactory extends BaseFactory<IMasterChartOfAccount> {
   /**
-   * Creates a new master chartofaccount factory instance.
+   * Creates a new chart of accounts factory instance.
    *
    * @param database - MongoDB database instance.
    * @param options - Optional repository configuration.
@@ -24,29 +24,33 @@ export default class MasterChartOfAccountFactory extends BaseFactory < IMasterCh
   }
 
   /**
-   * Generates a fake master chartofaccount record.
+   * Generates a fake root, postable account.
+   * `notes` and `account_role` are left out so seeded records don't receive fake values.
    *
-   * @returns A generated master chartofaccount record.
+   * @returns A generated chart of accounts record.
    */
-  definition() {
+  definition(): IMasterChartOfAccount {
     const now = new Date();
 
     return {
-      code: 'MASTER/CHARTOFACCOUNT/' + faker.number.int({ min: 1, max: 99999 }).toString().padStart(5, '0'),
-      name: faker.person.fullName(),
-      notes: faker.lorem.words(),
+      parent_id: undefined,
+      ancestors: [],
+      code: faker.string.numeric(5),
+      name: faker.finance.accountName(),
+      normal_balance: faker.helpers.arrayElement(['debit', 'credit'] as const),
+      is_postable: true,
       is_archived: false,
       created_at: now,
       created_by_id: undefined, // injected
       updated_at: now,
       updated_by_id: undefined, // injected
-    } as IMasterChartOfAccount;
+    };
   }
 
   /**
-   * Generates and persists a single master chartofaccount record.
+   * Generates and persists a single chart of accounts record.
    *
-   * @returns The created master chartofaccount record.
+   * @returns The created record.
    */
   async create() {
     const createRepository = new CreateRepository(this.database, this.options);
@@ -54,10 +58,10 @@ export default class MasterChartOfAccountFactory extends BaseFactory < IMasterCh
   }
 
   /**
-   * Generates and persists multiple master chartofaccount records.
+   * Generates and persists multiple chart of accounts records.
    *
    * @param count - Number of records to generate.
-   * @returns The created master chartofaccount records.
+   * @returns The created records.
    */
   async createMany(count: number) {
     const createManyRepository = new CreateManyRepository(this.database, this.options);

@@ -1,6 +1,7 @@
 import type { Db } from 'mongodb';
 
 import CounterFactory from '@/modules/counters/factory';
+import MasterChartOfAccountFactory from '@/modules/master/chart-of-accounts/factory';
 import PermissionFactory from '@/modules/permissions/factory';
 import RoleFactory from '@/modules/roles/factory';
 import SettingFactory from '@/modules/settings/factory';
@@ -8,6 +9,7 @@ import UserFactory from '@/modules/users/factory';
 import { EmailVerificationService } from '@/modules/users/services/email-verification.service';
 import { PasswordService } from '@/modules/users/services/password.service';
 
+import { getChartOfAccounts } from '../data/chart-of-accounts';
 import { getCounters } from '../data/counters';
 import { getPermissions } from '../data/permissions';
 import { getSettings } from '../data/settings';
@@ -82,4 +84,9 @@ export const seed = async (database: Db, options: Record<string, unknown>) => {
     });
     await settingFactory.create();
   }
+
+  console.info('[seed] chart of accounts');
+  const chartOfAccountFactory = new MasterChartOfAccountFactory(database, options);
+  const accounts = getChartOfAccounts(responseCreateUser.inserted_id);
+  await chartOfAccountFactory.sequence(accounts).createMany(accounts.length);
 };
