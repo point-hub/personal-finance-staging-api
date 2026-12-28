@@ -72,8 +72,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       ...this.pipeQueryFilter(query),
     ];
 
-    console.log('pipeline', pipeline);
-
     const response = await mongoService.retrievePaginated<IRetrieveOutput>(MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION, pipeline, {
       page: query?.page,
       pageSize: query?.page_size,
@@ -81,14 +79,14 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       afterPagination: [
         ...this.pipeJoinUser('created_by'),
         ...this.pipeJoinUser('updated_by'),
+        ...this.pipeJoinParent(),
+        ...this.pipeJoinAncestors(),
         ...this.pipeProject(fields),
       ],
       aggregateOptions: {
         ...this.options,
       },
     });
-
-    console.log('response', response);
 
     return {
       data: response.data.map(item =>
@@ -186,6 +184,84 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         $unwind: {
           path: `$${field}`,
           preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+  }
+
+  /**
+   * Fields returned for a related account, with the ID as a string.
+   */
+  private accountReferenceProjection() {
+    return {
+      _id: { $toString: '$_id' },
+      code: 1,
+      name: 1,
+      normal_balance: 1,
+      is_postable: 1,
+    };
+  }
+
+  /**
+   * Builds aggregation stages to join the parent account. Root accounts have none.
+   *
+   * @returns MongoDB lookup and unwind stages.
+   */
+  private pipeJoinParent(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
+          localField: 'parent_id',
+          foreignField: '_id',
+          pipeline: [{ $project: this.accountReferenceProjection() }],
+          as: 'parent',
+        },
+      },
+      {
+        $unwind: {
+          path: '$parent',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+  }
+
+  /**
+   * Builds aggregation stages to replace ancestor IDs with account summaries.
+   *
+   * `$lookup` doesn't keep array order, so the result is re-ordered from root to parent.
+   *
+   * @returns MongoDB lookup and field stages.
+   */
+  private pipeJoinAncestors(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
+          localField: 'ancestors',
+          foreignField: '_id',
+          pipeline: [{ $project: this.accountReferenceProjection() }],
+          as: 'ancestor_accounts',
+        },
+      },
+      {
+        $addFields: {
+          ancestors: {
+            $map: {
+              input: { $ifNull: ['$ancestors', []] },
+              as: 'ancestorId',
+              in: {
+                $first: {
+                  $filter: {
+                    input: '$ancestor_accounts',
+                    as: 'account',
+                    cond: { $eq: ['$$account._id', { $toString: '$$ancestorId' }] },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     ];
