@@ -13,7 +13,7 @@ export interface IRetrieveRepository {
   /**
    * Retrieves a record by its ID.
    *
-   * @param _id - Activity log ID.
+   * @param _id - Account ID.
    * @returns The record if found, otherwise null.
    */
   handle(_id: string): Promise<IRetrieveOutput | null>
@@ -48,12 +48,16 @@ export class RetrieveRepository implements IRetrieveRepository {
   /**
    * Retrieves a record by its ID.
    *
-   * Applies filtering, actor lookup, and output projection stages.
+   * Applies filtering, user lookup, and output projection stages.
    *
-   * @param _id - Activity log ID.
-   * @returns The record if found, otherwise null.
+   * @param _id - Account ID.
+   * @returns The record if found, otherwise null (also for an invalid ID).
    */
   async handle(_id: string): Promise<IRetrieveOutput | null> {
+    if (!ObjectId.isValid(_id)) {
+      return null;
+    }
+
     const pipeline: IPipeline[] = [
       ...this.pipeFilter(_id),
       ...this.pipeJoinUser('created_by'),
@@ -74,11 +78,11 @@ export class RetrieveRepository implements IRetrieveRepository {
   }
 
   /**
-   * Creates a pipeline stage to filter an record by its ID.
+   * Creates a pipeline stage to filter a record by its ID.
    *
    * Converts string IDs into ObjectId instances before matching.
    *
-   * @param _id - Activity log ID.
+   * @param _id - Account ID.
    * @returns Aggregation pipeline stages for filtering.
    */
   private pipeFilter(_id: string | ObjectId): IPipeline[] {
@@ -133,7 +137,7 @@ export class RetrieveRepository implements IRetrieveRepository {
    * Creates a pipeline stage to format the record output.
    *
    * Selects the required record fields and structures
-   * the associated actor information.
+   * the associated user information.
    *
    * @returns Aggregation pipeline stages for projecting the output.
    */
@@ -142,8 +146,13 @@ export class RetrieveRepository implements IRetrieveRepository {
       {
         $project: {
           _id: 1,
+          parent_id: 1,
+          ancestors: 1,
           code: 1,
           name: 1,
+          account_role: 1,
+          normal_balance: 1,
+          is_postable: 1,
           notes: 1,
           is_archived: 1,
           created_at: 1,

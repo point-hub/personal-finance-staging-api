@@ -1,4 +1,3 @@
-
 import { type IPagination, type IPipeline, type IQuery, MongoQueryBuilder, MongoService } from '@point-hub/papi';
 import type { AggregateOptions, Db } from 'mongodb';
 
@@ -53,8 +52,13 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
   async handle(query?: IQuery): Promise<IRetrieveManyOutput> {
     const mongoService = new MongoService(this.database);
     const allowedFields = [
+      'parent_id',
+      'ancestors',
       'code',
       'name',
+      'account_role',
+      'normal_balance',
+      'is_postable',
       'notes',
       'is_archived',
       'created_at',
@@ -103,12 +107,13 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     const filters: Record<string, unknown>[] = [];
 
     if (!query) {
-      return filters;
+      return [];
     }
 
     // General search across multiple fields
-    if (query?.['search.all']) {
-      const searchRegex = { $regex: query?.['search.all'], $options: 'i' };
+    const search = MongoQueryBuilder.getQueryString(query, 'search.all');
+    if (search) {
+      const searchRegex = { $regex: search, $options: 'i' };
       const fields = ['code', 'name'];
       filters.push({
         $or: fields.map((field) => ({ [field]: searchRegex })),
@@ -121,16 +126,20 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
 
     // Filter ObjectId
     MongoQueryBuilder.addObjectIdFilter(filters, '_id', MongoQueryBuilder.getQueryString(query, 'filter._id'));
+    MongoQueryBuilder.addObjectIdFilter(filters, 'parent_id', MongoQueryBuilder.getQueryString(query, 'filter.parent_id'));
 
     // Filter Regex
     MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
     MongoQueryBuilder.addRegexFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'search.name'));
-    
+
     // Filter Exact
     MongoQueryBuilder.addExactFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'filter.code'));
     MongoQueryBuilder.addExactFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'filter.name'));
-    
+    MongoQueryBuilder.addExactFilter(filters, 'account_role', MongoQueryBuilder.getQueryString(query, 'filter.account_role'));
+    MongoQueryBuilder.addExactFilter(filters, 'normal_balance', MongoQueryBuilder.getQueryString(query, 'filter.normal_balance'));
+
     // Filter Boolean
+    MongoQueryBuilder.addBooleanFilter(filters, 'is_postable', MongoQueryBuilder.getQueryString(query, 'filter.is_postable'));
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
 
     return filters.length > 0 ? [{ $match: { $and: filters } }] : [];
