@@ -28,6 +28,9 @@ export interface IMasterChartOfAccount {
   /** Indicates whether journal entries can post directly to the account. */
   is_postable?: boolean;
 
+  /** Indicates whether the account is hidden from other user. */
+  is_private?: boolean;
+
   /** Additional notes about the account. */
   notes?: string;
 

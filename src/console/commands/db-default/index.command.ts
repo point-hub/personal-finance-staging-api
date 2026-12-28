@@ -44,6 +44,7 @@ export default class DbSeedCommand extends BaseCommand {
   }
 
   private async reset(options: Record<string, unknown>) {
+    await this.resetCollection(COLLECTIONS.MASTER_SUPPLIER_GROUPS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_SUPPLIERS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_CUSTOMERS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_ALLOCATIONS_MODULE, options);

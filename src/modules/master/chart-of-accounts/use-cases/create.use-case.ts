@@ -133,6 +133,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       normal_balance: parent?.normal_balance ?? input.data.normal_balance,
       is_postable: input.data.is_postable ?? false,
       notes: input.data.notes,
+      is_private: input.data.is_private ?? false,
       is_archived: false,
       created_at: new Date(),
       created_by_id: input.authUser._id,

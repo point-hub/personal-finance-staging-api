@@ -13,7 +13,7 @@ import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.s
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { MASTER_CHART_OF_ACCOUNTS_MODULE } from '../constants';
-import { UpdateMasterChartOfAccountEntity } from '../entities/update.entity';
+import { type IUpdateMasterChartOfAccount, UpdateMasterChartOfAccountEntity } from '../entities/update.entity';
 import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import type { IUpdateRepository } from '../repositories/update.repository';
 import { updateRules } from '../rules/update.rules';
@@ -41,21 +41,9 @@ export interface IInput {
   }
 
   /** Fields to update on the master chartofaccount record. */
-  data: {
-    /** The code of the master chartofaccount record. */
-    code?: string
-
-    /** The name of the master chartofaccount record. */
-    name?: string
-
-    /** Additional notes about the master chartofaccount record. */
-    notes?: string
-
+  data: IUpdateMasterChartOfAccount & {
     /** Reason provided by the user for the update. */
     reason?: string
-
-    /** Indicates whether the record is archived. */
-    is_archived?: boolean
   }
 }
 
@@ -146,6 +134,7 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       name: input.data?.name,
       notes: input.data?.notes,
       is_archived: input.data?.is_archived,
+      is_private: input.data.is_private,
       updated_at: new Date(),
       updated_by_id: input.authUser._id,
     });

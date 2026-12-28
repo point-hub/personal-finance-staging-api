@@ -13,7 +13,7 @@ import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.s
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { MASTER_CUSTOMERS_MODULE } from '../constants';
-import { UpdateMasterCustomerEntity } from '../entities/update.entity';
+import { type IUpdateMasterCustomer, UpdateMasterCustomerEntity } from '../entities/update.entity';
 import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import type { IUpdateRepository } from '../repositories/update.repository';
 import { updateRules } from '../rules/update.rules';
@@ -41,22 +41,7 @@ export interface IInput {
   }
 
   /** Fields to update on the master customer record. */
-  data: {
-    /** The code of the master customer record. */
-    code?: string
-
-    /** The name of the master customer record. */
-    name?: string
-
-    /** Additional notes about the master customer record. */
-    notes?: string
-
-    /** Reason provided by the user for the update. */
-    reason?: string
-
-    /** Indicates whether the record is archived. */
-    is_archived?: boolean
-  }
+  data: IUpdateMasterCustomer
 }
 
 /**
@@ -144,6 +129,10 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     const masterCustomerEntity = new UpdateMasterCustomerEntity({
       code: input.data?.code,
       name: input.data?.name,
+      email: input.data?.email,
+      phone: input.data?.phone,
+      address: input.data?.address,
+      group_id: input.data?.group_id,
       notes: input.data?.notes,
       is_archived: input.data?.is_archived,
       updated_at: new Date(),
@@ -203,7 +192,6 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       actor_name: input.authUser.username,
       action: MASTER_CUSTOMERS_MODULE.ACTION.UPDATE,
       module: MASTER_CUSTOMERS_MODULE.NAME,
-      user_reason: input.data?.reason,
       changes: changes,
       metadata: {
         ip: input.ip,

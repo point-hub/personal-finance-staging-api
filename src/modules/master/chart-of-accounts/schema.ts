@@ -20,36 +20,67 @@ export const schema: ISchema[] = [
     /** MongoDB collection name. */
     collection: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
 
-    /** Fields or field combinations that must contain unique values. */
-    unique: [['code'], ['name']],
+    /**
+     * Fields or field combinations that must contain unique values.
+     * Names are unique per parent, so a group and its child account may share a name.
+     */
+    unique: [['code'], ['parent_id', 'name']],
 
     /** Conditional unique constraints applied when the fields exist. */
     uniqueIfExists: [],
 
     /** Additional database indexes. */
-    indexes: [],
+    indexes: [
+      { spec: ['parent_id'], options: {} },
+      { spec: ['ancestors'], options: {} },
+    ],
 
     /** MongoDB JSON Schema validation rules. */
     schema: {
       bsonType: 'object',
-      required: ['code', 'name'],
+      required: ['code', 'name', 'ancestors', 'normal_balance', 'is_postable'],
       additionalProperties: false,
       properties: {
         _id: {
           bsonType: 'objectId',
           description: 'Unique ID for the document.',
         },
+        parent_id: {
+          bsonType: ['objectId', 'null'],
+          description: 'The ID of the parent account. Empty for root accounts.',
+        },
+        ancestors: {
+          bsonType: 'array',
+          items: { bsonType: 'objectId' },
+          description: 'Ancestor account IDs, ordered from root to parent.',
+        },
         code: {
           bsonType: 'string',
-          description: 'The code of the master chartofaccount entity.',
+          description: 'The unique account code.',
         },
         name: {
           bsonType: 'string',
-          description: 'The name of the master chartofaccount entity.',
+          description: 'The name of the account.',
+        },
+        account_role: {
+          bsonType: ['string', 'null'],
+          description: 'Classification of the account role.',
+        },
+        normal_balance: {
+          enum: ['debit', 'credit'],
+          description: 'Default balance side of the account.',
+        },
+        is_postable: {
+          bsonType: 'bool',
+          description: 'Indicates whether journal entries can post to this account.',
+        },
+        is_private: {
+          bsonType: 'bool',
+          description: 'Indicates whether this account is hides from other user.',
         },
         notes: {
-          bsonType: 'string',
-          description: 'Additional notes or information about the master chartofaccount entity.',
+          bsonType: ['string', 'null'],
+          description: 'Additional notes about the account.',
         },
         is_archived: {
           bsonType: 'bool',

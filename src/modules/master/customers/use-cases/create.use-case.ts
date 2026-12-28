@@ -14,7 +14,7 @@ import type { ICodeGeneratorService } from '@/modules/counters/services/code-gen
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { MASTER_CUSTOMERS_MODULE } from '../constants';
-import { CreateMasterCustomerEntity } from '../entities/create.entity';
+import { CreateMasterCustomerEntity, type ICreateMasterCustomer } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
 import { createRules } from '../rules/create.rules';
 
@@ -35,16 +35,7 @@ export interface IInput {
   userAgent: IUserAgent
 
   /** Data required to create an master customer record. */
-  data: {
-    /** MasterCustomer record code. */
-    code: string
-
-    /** MasterCustomer record name. */
-    name: string
-
-    /** Additional notes or information. */
-    notes: string
-  }
+  data: ICreateMasterCustomer
 }
 
 /**
@@ -122,6 +113,10 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     const masterCustomerEntity = new CreateMasterCustomerEntity({
       code: input.data.code,
       name: input.data.name,
+      email: input.data.email,
+      phone: input.data.phone,
+      address: input.data.address,
+      group_id: input.data.group_id,
       notes: input.data.notes,
       is_archived: false,
       created_at: new Date(),

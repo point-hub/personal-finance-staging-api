@@ -55,6 +55,10 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     const allowedFields = [
       'code',
       'name',
+      'email',
+      'phone',
+      'address',
+      'group',
       'notes',
       'is_archived',
       'created_at',
@@ -75,12 +79,15 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       afterPagination: [
         ...this.pipeJoinUser('created_by'),
         ...this.pipeJoinUser('updated_by'),
+        ...this.pipeJoinGroup(),
         ...this.pipeProject(fields),
       ],
       aggregateOptions: {
         ...this.options,
       },
     });
+
+    console.log(response.data);
 
     return {
       data: response.data.map(item =>
@@ -109,7 +116,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     // General search across multiple fields
     if (query?.['search.all']) {
       const searchRegex = { $regex: query?.['search.all'], $options: 'i' };
-      const fields = ['code', 'name'];
+      const fields = ['code', 'name', 'email', 'phone', 'address'];
       filters.push({
         $or: fields.map((field) => ({ [field]: searchRegex })),
       });
@@ -121,15 +128,22 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
 
     // Filter ObjectId
     MongoQueryBuilder.addObjectIdFilter(filters, '_id', MongoQueryBuilder.getQueryString(query, 'filter._id'));
+    MongoQueryBuilder.addObjectIdFilter(filters, 'group_id', MongoQueryBuilder.getQueryString(query, 'filter.group_id'));
 
     // Filter Regex
     MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
     MongoQueryBuilder.addRegexFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'search.name'));
-    
+    MongoQueryBuilder.addRegexFilter(filters, 'email', MongoQueryBuilder.getQueryString(query, 'search.email'));
+    MongoQueryBuilder.addRegexFilter(filters, 'phone', MongoQueryBuilder.getQueryString(query, 'search.phone'));
+    MongoQueryBuilder.addRegexFilter(filters, 'address', MongoQueryBuilder.getQueryString(query, 'search.address'));
+
     // Filter Exact
     MongoQueryBuilder.addExactFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'filter.code'));
     MongoQueryBuilder.addExactFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'filter.name'));
-    
+    MongoQueryBuilder.addExactFilter(filters, 'email', MongoQueryBuilder.getQueryString(query, 'search.email'));
+    MongoQueryBuilder.addExactFilter(filters, 'phone', MongoQueryBuilder.getQueryString(query, 'search.phone'));
+    MongoQueryBuilder.addExactFilter(filters, 'address', MongoQueryBuilder.getQueryString(query, 'search.address'));
+
     // Filter Boolean
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
 
@@ -170,6 +184,39 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       {
         $unwind: {
           path: `$${field}`,
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+    ];
+  }
+
+  /**
+   * Builds aggregation stages to join the customer group from the
+   * `master_customer_groups` collection.
+   *
+   * Matches the customer's `group_id` against the group's `_id` and returns
+   * the group's ID and name in the `group` field.
+   *
+   * Preserves the document when no matching group is found.
+   *
+   * @returns MongoDB lookup and unwind stages.
+   */
+  private pipeJoinGroup(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: 'master_customer_groups',
+          let: { groupId: '$group_id' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$_id', '$$groupId'] } } },
+            { $project: { _id: 1, name: 1 } },
+          ],
+          as: 'group',
+        },
+      },
+      {
+        $unwind: {
+          path: '$group',
           preserveNullAndEmptyArrays: true,
         },
       },

@@ -72,6 +72,8 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       ...this.pipeQueryFilter(query),
     ];
 
+    console.log('pipeline', pipeline);
+
     const response = await mongoService.retrievePaginated<IRetrieveOutput>(MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION, pipeline, {
       page: query?.page,
       pageSize: query?.page_size,
@@ -85,6 +87,8 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         ...this.options,
       },
     });
+
+    console.log('response', response);
 
     return {
       data: response.data.map(item =>
@@ -127,6 +131,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     // Filter ObjectId
     MongoQueryBuilder.addObjectIdFilter(filters, '_id', MongoQueryBuilder.getQueryString(query, 'filter._id'));
     MongoQueryBuilder.addObjectIdFilter(filters, 'parent_id', MongoQueryBuilder.getQueryString(query, 'filter.parent_id'));
+    MongoQueryBuilder.addObjectIdFilter(filters, 'ancestors', MongoQueryBuilder.getQueryString(query, 'filter.ancestors'));
 
     // Filter Regex
     MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
@@ -141,6 +146,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     // Filter Boolean
     MongoQueryBuilder.addBooleanFilter(filters, 'is_postable', MongoQueryBuilder.getQueryString(query, 'filter.is_postable'));
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
+    MongoQueryBuilder.addBooleanFilter(filters, 'is_private', MongoQueryBuilder.getQueryString(query, 'filter.is_private'));
 
     return filters.length > 0 ? [{ $match: { $and: filters } }] : [];
   }

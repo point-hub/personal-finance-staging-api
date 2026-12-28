@@ -14,6 +14,18 @@ export interface IMasterCustomer {
   /** MasterCustomer name. */
   name?: string;
 
+  /** MasterCustomer email. */
+  email?: string;
+
+  /** MasterCustomer phone. */
+  phone?: string;
+
+  /** MasterCustomer address. */
+  address?: string;
+
+  /** MasterCustomer group_id. */
+  group_id?: string;
+
   /** Additional notes about the master customer. */
   notes?: string;
 

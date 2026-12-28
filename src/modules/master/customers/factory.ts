@@ -12,7 +12,7 @@ import { CreateManyRepository } from './repositories/create-many.repository';
  * Provides methods to generate and persist single or multiple
  * master customer records using Faker.
  */
-export default class MasterCustomerFactory extends BaseFactory < IMasterCustomer > {
+export default class MasterCustomerFactory extends BaseFactory<IMasterCustomer> {
   /**
    * Creates a new master customer factory instance.
    *

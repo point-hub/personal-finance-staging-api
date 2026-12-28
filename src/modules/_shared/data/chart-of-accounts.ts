@@ -235,6 +235,7 @@ export const getChartOfAccounts = (userId: string): IMasterChartOfAccount[] => {
         normal_balance,
         is_postable: !children,
         is_archived: false,
+        is_private: false,
         created_by_id: userId,
         updated_by_id: userId,
         created_at: now,
