@@ -31,6 +31,9 @@ export interface IMasterChartOfAccount {
   /** Indicates whether the account is hidden from other user. */
   is_private?: boolean;
 
+  /** subledger of the account. */
+  subledger?: string;
+
   /** Additional notes about the account. */
   notes?: string;
 

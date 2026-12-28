@@ -132,9 +132,12 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     const masterChartOfAccountEntity = new UpdateMasterChartOfAccountEntity({
       code: input.data?.code,
       name: input.data?.name,
-      notes: input.data?.notes,
+      normal_balance: input.data?.normal_balance,
+      account_role: input.data?.account_role,
+      subledger: input.data?.subledger,
       is_archived: input.data?.is_archived,
       is_private: input.data.is_private,
+      notes: input.data?.notes,
       updated_at: new Date(),
       updated_by_id: input.authUser._id,
     });
