@@ -106,7 +106,7 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
   async handle(input: IInput): Promise<IUseCaseOutputSuccess<ISuccessData> | IUseCaseOutputFailed> {
     const log = logger.withContext({
       request_id: input.requestId,
-      module: 'Master Master Supplier Groups',
+      module: 'Master Supplier Groups',
       feature: 'Update',
       layer: 'UseCase',
     });

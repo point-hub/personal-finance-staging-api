@@ -14,7 +14,7 @@ import type { ICodeGeneratorService } from '@/modules/counters/services/code-gen
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { MASTER_CHART_OF_ACCOUNTS_MODULE } from '../constants';
-import { CreateMasterChartOfAccountEntity } from '../entities/create.entity';
+import { CreateMasterChartOfAccountEntity, type ICreateMasterChartOfAccount } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
 import { createRules } from '../rules/create.rules';
 
@@ -35,16 +35,7 @@ export interface IInput {
   userAgent: IUserAgent
 
   /** Data required to create an master chartofaccount record. */
-  data: {
-    /** MasterChartOfAccount record code. */
-    code: string
-
-    /** MasterChartOfAccount record name. */
-    name: string
-
-    /** Additional notes or information. */
-    notes: string
-  }
+  data: ICreateMasterChartOfAccount
 }
 
 /**
@@ -94,7 +85,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
   async handle(input: IInput): Promise<IUseCaseOutputSuccess<ISuccessData> | IUseCaseOutputFailed> {
     const log = logger.withContext({
       request_id: input.requestId,
-      module: 'Master Master Chart of Accounts',
+      module: 'Master Chart of Accounts',
       feature: 'Create',
       layer: 'UseCase',
     });

@@ -85,7 +85,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
   async handle(input: IInput): Promise<IUseCaseOutputSuccess<ISuccessData> | IUseCaseOutputFailed> {
     const log = logger.withContext({
       request_id: input.requestId,
-      module: 'Master Master Suppliers',
+      module: 'Master Suppliers',
       feature: 'Create',
       layer: 'UseCase',
     });

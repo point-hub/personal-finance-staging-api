@@ -47,7 +47,7 @@ export class RetrieveUseCase extends BaseUseCase<IInput, IDeps, IRetrieveOutput>
   async handle(input: IInput): Promise<IUseCaseOutputSuccess<IRetrieveOutput> | IUseCaseOutputFailed> {
     const log = logger.withContext({
       request_id: input.requestId,
-      module: 'Master Master Chart of Accounts',
+      module: 'Master Chart of Accounts',
       feature: 'Retrieve',
       layer: 'UseCase',
     });
