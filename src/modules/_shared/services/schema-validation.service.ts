@@ -137,6 +137,18 @@ export function registerUsernameFormatRules(): void {
 
 export function registerAmountFormatRules(): void {
   Validatorjs.register(
+    'required_nonzero',
+    (value) => {
+      if (value === undefined || value === null) return false;
+      if (typeof value === 'string' && value.trim() === '') return false;
+      if (value === 0 || value === '0') return false;
+      const num = Number(value);
+      return !Number.isNaN(num) && num !== 0;
+    },
+    'The :attribute field is required.',
+  );
+
+  Validatorjs.register(
     'positive',
     value => Number(value) > 0,
     'The :attribute must be greater than 0.',

@@ -13,10 +13,11 @@ import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.s
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
-import { UpdateFinanceCashPaymentEntity } from '../entities/update.entity';
+import { type IUpdateFinanceCashPayment, UpdateFinanceCashPaymentEntity } from '../entities/update.entity';
 import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import type { IUpdateRepository } from '../repositories/update.repository';
-import { updateRules } from '../rules/update.rules';
+import { updatePayRules } from '../rules/update-pay.rules';
+import { updateReceiveRules } from '../rules/update-receive.rules';
 
 /**
  * Defines the input required to update an finance cashpayment record.
@@ -41,21 +42,9 @@ export interface IInput {
   }
 
   /** Fields to update on the finance cashpayment record. */
-  data: {
-    /** The code of the finance cashpayment record. */
-    code?: string
-
-    /** The name of the finance cashpayment record. */
-    name?: string
-
-    /** Additional notes about the finance cashpayment record. */
-    notes?: string
-
+  data: IUpdateFinanceCashPayment & {
     /** Reason provided by the user for the update. */
     reason?: string
-
-    /** Indicates whether the record is archived. */
-    is_archived?: boolean
   }
 }
 
@@ -127,7 +116,7 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     }
 
     log.debug('Validating input against schema.');
-    const validationErrors = this.deps.schemaValidationService.validate(input.data, updateRules);
+    const validationErrors = this.deps.schemaValidationService.validate(input.data, input.data.type === 'pay' ? updatePayRules : updateReceiveRules);
     if (validationErrors) {
       log.error('Schema validation failed.');
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: validationErrors });
@@ -141,11 +130,24 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     }
 
     log.debug('Normalizes data.');
+    const details = input.data.details?.map((detail) => {
+      return {
+        row_id: detail.row_id,
+        account_id: detail.account_id,
+        allocation_id: detail.allocation_id,
+        description: detail.description,
+        amount: detail.amount,
+      };
+    });
+
     const financeCashPaymentEntity = new UpdateFinanceCashPaymentEntity({
-      code: input.data?.code,
-      name: input.data?.name,
+      contact_id: input.data.contact_id,
+      contact_type: input.data.contact_type,
+      cash_account_id: input.data.cash_account_id,
+      details: details,
+      received: input.data.received,
+      disbursed: input.data.disbursed,
       notes: input.data?.notes,
-      is_archived: input.data?.is_archived,
       updated_at: new Date(),
       updated_by_id: input.authUser._id,
     });
@@ -159,17 +161,6 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     if (uniqueCodeErrors) {
       log.error('Unique field validation failed.');
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueCodeErrors });
-    }
-
-    log.debug('Validating unique name field.');
-    const uniqueNameErrors = await this.deps.uniqueValidationService.validate(
-      FINANCE_CASH_PAYMENTS_MODULE.COLLECTION,
-      { name: input.data?.name },
-      { except: { _id: input.filter._id } },
-    );
-    if (uniqueNameErrors) {
-      log.error('Unique field validation failed.');
-      return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueNameErrors });
     }
 
     log.debug('Save the data to the database.');

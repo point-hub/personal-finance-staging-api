@@ -13,7 +13,6 @@ type IFinanceCashPaymentGeneratedKeys = keyof Pick<
 type IFinanceCashPaymentRequiredKeys = keyof Pick<
   IFinanceCashPayment,
   | 'code'
-  | 'name'
   | 'created_at'
   | 'created_by_id'
   | 'updated_at'

@@ -16,7 +16,8 @@ import type { IAuthUser } from '@/modules/users/entities/entity';
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 import { CreateFinanceCashPaymentEntity, type ICreateFinanceCashPayment } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
-import { createRules } from '../rules/create.rules';
+import { createPayRules } from '../rules/create-pay.rules';
+import { createReceiveRules } from '../rules/create-receive.rules';
 
 /**
  * Defines the input required to create an finance cashpayment record.
@@ -103,21 +104,33 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     }
 
     log.debug('Validating input against schema.');
-    const validationErrors = this.deps.schemaValidationService.validate(input.data, createRules);
+    const validationErrors = this.deps.schemaValidationService.validate(input.data, input.data.type === 'pay' ? createPayRules : createReceiveRules);
     if (validationErrors) {
       log.error('Schema validation failed.');
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: validationErrors });
     }
 
     log.debug('Normalizes data.');
+    const details = input.data.details?.map((detail) => {
+      return {
+        row_id: detail.row_id,
+        account_id: detail.account_id,
+        allocation_id: detail.allocation_id,
+        description: detail.description,
+        amount: detail.amount,
+      };
+    });
+
     const financeCashPaymentEntity = new CreateFinanceCashPaymentEntity({
+      type: input.data.type,
       date: input.data.date,
       code: input.data.code,
       contact_id: input.data.contact_id,
       contact_type: input.data.contact_type,
       cash_account_id: input.data.cash_account_id,
-      details: input.data.details,
-      total: input.data.total,
+      details: details,
+      received: input.data.received,
+      disbursed: input.data.disbursed,
       notes: input.data.notes,
       created_at: new Date(),
       created_by_id: input.authUser._id,
@@ -132,18 +145,15 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueCodeErrors });
     }
 
-    log.debug('Validating unique name field.');
-    const uniqueNameErrors = await this.deps.uniqueValidationService.validate(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION, { name: input.data.name });
-    if (uniqueNameErrors) {
-      log.error('Unique field validation failed.');
-      return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueNameErrors });
-    }
-
     log.debug('Save the data to the database.');
     const createResponse = await this.deps.createRepository.handle(financeCashPaymentEntity.data);
 
     log.debug('Increment the code counter.');
-    await this.deps.codeGeneratorService.increment(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION);
+    if (input.data.type === 'pay') {
+      await this.deps.codeGeneratorService.increment(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION + '_out');
+    } else if (input.data.type === 'receive') {
+      await this.deps.codeGeneratorService.increment(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION + '_in');
+    }
 
     log.debug('Rejecting update when no fields have changed.');
     const changes = this.deps.auditLogService.buildChanges(

@@ -106,8 +106,13 @@ export class CodeGeneratorService implements ICodeGeneratorService {
       response = response.replaceAll('<seq>', (data.seq + 1).toString().padStart(data.seq_pad, '0'));
     }
 
+    const fullYear = String(new Date(data.date).getFullYear());
+
     if (data.template.includes('<yyyy>')) {
-      response = response.replaceAll('<yyyy>', new Date(data.date).getFullYear().toString());
+      response = response.replaceAll('<yyyy>', fullYear);
+    }
+    if (data.template.includes('<yy>')) {
+      response = response.replaceAll('<yy>', fullYear.slice(-2));
     }
 
     if (data.template.includes('<mm>')) {

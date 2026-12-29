@@ -50,7 +50,8 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       'cash_account_id',
       'cash_account',
       'details',
-      'total',
+      'received',
+      'disbursed',
       'notes',
       'is_archived',
       'created_at',
@@ -121,14 +122,22 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
 
     // Filter ObjectId
     MongoQueryBuilder.addObjectIdFilter(filters, '_id', MongoQueryBuilder.getQueryString(query, 'filter._id'));
+    MongoQueryBuilder.addObjectIdFilter(filters, 'cash_account_id', MongoQueryBuilder.getQueryString(query, 'filter.cash_account_id'));
+    MongoQueryBuilder.addObjectIdFilter(filters, 'contact_id', MongoQueryBuilder.getQueryString(query, 'filter.contact_id'));
 
     // Filter Regex
     MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
-    MongoQueryBuilder.addRegexFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'search.name'));
+    MongoQueryBuilder.addRegexFilter(filters, 'contact.code', MongoQueryBuilder.getQueryString(query, 'search.contact.code'));
+    MongoQueryBuilder.addRegexFilter(filters, 'contact.name', MongoQueryBuilder.getQueryString(query, 'search.contact.name'));
+    MongoQueryBuilder.addRegexFilter(filters, 'cash_account.code', MongoQueryBuilder.getQueryString(query, 'search.cash_account.code'));
+    MongoQueryBuilder.addRegexFilter(filters, 'cash_account.name', MongoQueryBuilder.getQueryString(query, 'search.cash_account.name'));
+    MongoQueryBuilder.addRegexFilter(filters, 'notes', MongoQueryBuilder.getQueryString(query, 'search.notes'));
 
     // Filter Exact
     MongoQueryBuilder.addExactFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'filter.code'));
-    MongoQueryBuilder.addExactFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'filter.name'));
+
+    MongoQueryBuilder.addNumberFilter(filters, 'received', MongoQueryBuilder.getQueryString(query, 'filter.received'));
+    MongoQueryBuilder.addNumberFilter(filters, 'disbursed', MongoQueryBuilder.getQueryString(query, 'filter.disbursed'));
 
     // Filter Boolean
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));

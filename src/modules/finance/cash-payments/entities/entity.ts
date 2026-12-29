@@ -16,6 +16,9 @@ export interface IFinanceCashPayment {
   /** Unique finance cashpayment identifier. */
   _id?: string;
 
+  /** FinanceCashPayment type. */
+  type?: string;
+
   /** FinanceCashPayment date. */
   date?: string;
 
@@ -32,7 +35,13 @@ export interface IFinanceCashPayment {
   cash_account_id?: string;
 
   /** FinanceCashPayment details. */
-  details?: IFinanceCashPaymentDetail;
+  details?: IFinanceCashPaymentDetail[];
+
+  /** Additional received about the finance cashpayment. */
+  received?: number;
+
+  /** Additional disbursed about the finance cashpayment. */
+  disbursed?: number;
 
   /** Additional notes about the finance cashpayment. */
   notes?: string;
