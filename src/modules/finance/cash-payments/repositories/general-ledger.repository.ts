@@ -4,12 +4,18 @@ import { type Db, ObjectId } from 'mongodb';
 import { FINANCE_BANK_PAYMENTS_MODULE } from '../../bank-payments/constants';
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 
+const CHART_OF_ACCOUNTS = 'master_chart_of_accounts';
+
 export interface IGeneralLedgerQuery {
-  account_id: string
-  date_from?: string // YYYY-MM-DD
-  date_to?: string // YYYY-MM-DD
-  page?: number
-  page_size?: number
+  'account_id'?: string
+  'filter.account_id'?: string
+  'date_from'?: string // YYYY-MM-DD
+  'filter.date_from'?: string
+  'date_to'?: string // YYYY-MM-DD
+  'filter.date_to'?: string
+  'page'?: number
+  'page_size'?: number
+  'user_id'?: string
 }
 
 export interface IGeneralLedgerRow {
@@ -42,21 +48,27 @@ export class GeneralLedgerRepository implements IGeneralLedgerRepository {
   constructor(public database: Db) { }
 
   async handle(query: IGeneralLedgerQuery): Promise<IGeneralLedgerOutput> {
-    const accountId = new ObjectId(query['filter.account_id']);
-    console.log('=====', accountId);
+    const id = String(query['filter.account_id'] ?? query.account_id ?? '');
+    if (!ObjectId.isValid(id)) {
+      throw new Error('account_id is required');
+    }
+
+    const accountId = new ObjectId(id);
+    const dateFrom = query['filter.date_from'] ?? query.date_from;
+    const dateTo = query['filter.date_to'] ?? query.date_to;
     const page = Math.max(Number(query.page) || 1, 1);
     const pageSize = Math.max(Number(query.page_size) || 10, 1);
 
-    const inPeriod: IPipeline[] = query.date_from ? [{ $match: { date: { $gte: query.date_from } } }] : [];
-    const beforePeriod: IPipeline = query.date_from
-      ? { $match: { date: { $lt: query.date_from } } }
+    const inPeriod: IPipeline[] = dateFrom ? [{ $match: { date: { $gte: dateFrom } } }] : [];
+    const beforePeriod: IPipeline = dateFrom
+      ? { $match: { date: { $lt: dateFrom } } }
       : { $match: { $expr: false } };
 
     const source = (name: 'cash' | 'bank', field: string): IPipeline[] => [
       {
         $match: {
           is_archived: { $ne: true },
-          ...(query.date_to && { date: { $lte: query.date_to } }),
+          ...(dateTo && { date: { $lte: dateTo } }),
           $or: [{ [field]: accountId }, { 'details.account_id': accountId }],
         },
       },
@@ -76,6 +88,8 @@ export class GeneralLedgerRepository implements IGeneralLedgerRepository {
         },
       },
       { $unwind: '$details' },
+      // Before the balance and totals, so hidden amounts aren't counted
+      ...await this.pipeHidePrivate(query),
       // Two lines per detail row
       {
         $set: {
@@ -116,7 +130,7 @@ export class GeneralLedgerRepository implements IGeneralLedgerRepository {
             { $limit: pageSize },
             {
               $lookup: {
-                from: 'master_chart_of_accounts',
+                from: CHART_OF_ACCOUNTS,
                 localField: 'line.offset_id',
                 foreignField: '_id',
                 pipeline: [{ $project: { _id: { $toString: '$_id' }, code: 1, name: 1 } }],
@@ -163,5 +177,28 @@ export class GeneralLedgerRepository implements IGeneralLedgerRepository {
         total_document: totals.count,
       },
     };
+  }
+
+  /** Hides private accounts on payments created by other users. */
+  private async pipeHidePrivate(query: IGeneralLedgerQuery): Promise<IPipeline[]> {
+    const accounts = await this.database
+      .collection(CHART_OF_ACCOUNTS)
+      .find({ is_private: true }, { projection: { _id: 1 } })
+      .toArray();
+
+    if (accounts.length === 0) return [];
+
+    const privateIds = accounts.map(account => account._id);
+    const value = String(query.user_id ?? '');
+    const ownRecord = ObjectId.isValid(value) ? [{ created_by_id: new ObjectId(value) }] : [];
+
+    return [{
+      $match: {
+        $or: [
+          ...ownRecord,
+          { cash_account_id: { $nin: privateIds }, 'details.account_id': { $nin: privateIds } },
+        ],
+      },
+    }];
   }
 }
