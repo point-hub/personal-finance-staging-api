@@ -1,6 +1,14 @@
 
 import { BaseEntity } from '@/modules/_shared/entity/base.entity';
 
+export interface IFinanceBankPaymentDetail {
+  row_id: string
+  account_id: string
+  allocation_id: string
+  description: string
+  amount: number
+}
+
 /**
  * Represents an finance bankpayment document stored in the Finance Bank Payments: collection.
  */
@@ -8,17 +16,35 @@ export interface IFinanceBankPayment {
   /** Unique finance bankpayment identifier. */
   _id?: string;
 
+  /** FinanceBankPayment type. */
+  type?: string;
+
+  /** FinanceBankPayment date. */
+  date?: string;
+
   /** FinanceBankPayment code. */
   code?: string;
 
-  /** FinanceBankPayment name. */
-  name?: string;
+  /** FinanceBankPayment contact_id. */
+  contact_id?: string;
+
+  /** FinanceBankPayment contact_type. */
+  contact_type?: string;
+
+  /** FinanceBankPayment bank_account_id. */
+  bank_account_id?: string;
+
+  /** FinanceBankPayment details. */
+  details?: IFinanceBankPaymentDetail[];
+
+  /** Additional received about the finance bankpayment. */
+  received?: number;
+
+  /** Additional disbursed about the finance bankpayment. */
+  disbursed?: number;
 
   /** Additional notes about the finance bankpayment. */
   notes?: string;
-
-  /** Indicates whether the finance bankpayment is archived. */
-  is_archived?: boolean | null | undefined;
 
   /** Date and time when the finance bankpayment was created. */
   created_at?: Date;

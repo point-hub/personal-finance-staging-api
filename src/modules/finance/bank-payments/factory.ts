@@ -12,7 +12,7 @@ import { CreateManyRepository } from './repositories/create-many.repository';
  * Provides methods to generate and persist single or multiple
  * finance bankpayment records using Faker.
  */
-export default class FinanceBankPaymentFactory extends BaseFactory < IFinanceBankPayment > {
+export default class FinanceBankPaymentFactory extends BaseFactory<IFinanceBankPayment> {
   /**
    * Creates a new finance bankpayment factory instance.
    *

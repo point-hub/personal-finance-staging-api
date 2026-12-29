@@ -14,7 +14,7 @@ export const FINANCE_BANK_PAYMENTS_MODULE = {
   COLLECTION: 'finance_bank_payments',
 
   /** Fields that should be converted to MongoDB ObjectId. */
-  OBJECT_ID_FIELDS: ['_id', 'created_by_id', 'updated_by_id'],
+  OBJECT_ID_FIELDS: ['_id', 'bank_account_id', 'contact_id', 'details.account_id', 'details.allocation_id', 'created_by_id', 'updated_by_id'],
 
   /** Fields that should be excluded from responses or redacted in audit log records. */
   REDACT_FIELDS: [],

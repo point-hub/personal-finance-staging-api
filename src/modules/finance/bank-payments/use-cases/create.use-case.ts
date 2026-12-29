@@ -14,9 +14,10 @@ import type { ICodeGeneratorService } from '@/modules/counters/services/code-gen
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_BANK_PAYMENTS_MODULE } from '../constants';
-import { CreateFinanceBankPaymentEntity } from '../entities/create.entity';
+import { CreateFinanceBankPaymentEntity, type ICreateFinanceBankPayment } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
-import { createRules } from '../rules/create.rules';
+import { createPayRules } from '../rules/create-pay.rules';
+import { createReceiveRules } from '../rules/create-receive.rules';
 
 /**
  * Defines the input required to create an finance bankpayment record.
@@ -35,16 +36,7 @@ export interface IInput {
   userAgent: IUserAgent
 
   /** Data required to create an finance bankpayment record. */
-  data: {
-    /** FinanceBankPayment record code. */
-    code: string
-
-    /** FinanceBankPayment record name. */
-    name: string
-
-    /** Additional notes or information. */
-    notes: string
-  }
+  data: ICreateFinanceBankPayment
 }
 
 /**
@@ -112,18 +104,34 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     }
 
     log.debug('Validating input against schema.');
-    const validationErrors = this.deps.schemaValidationService.validate(input.data, createRules);
+    const validationErrors = this.deps.schemaValidationService.validate(input.data, input.data.type === 'pay' ? createPayRules : createReceiveRules);
     if (validationErrors) {
       log.error('Schema validation failed.');
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: validationErrors });
     }
 
     log.debug('Normalizes data.');
+    const details = input.data.details?.map((detail) => {
+      return {
+        row_id: detail.row_id,
+        account_id: detail.account_id,
+        allocation_id: detail.allocation_id,
+        description: detail.description,
+        amount: detail.amount,
+      };
+    });
+
     const financeBankPaymentEntity = new CreateFinanceBankPaymentEntity({
+      type: input.data.type,
+      date: input.data.date,
       code: input.data.code,
-      name: input.data.name,
+      contact_id: input.data.contact_id,
+      contact_type: input.data.contact_type,
+      bank_account_id: input.data.bank_account_id,
+      details: details,
+      received: input.data.received,
+      disbursed: input.data.disbursed,
       notes: input.data.notes,
-      is_archived: false,
       created_at: new Date(),
       created_by_id: input.authUser._id,
       updated_at: new Date(),
@@ -137,18 +145,15 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueCodeErrors });
     }
 
-    log.debug('Validating unique name field.');
-    const uniqueNameErrors = await this.deps.uniqueValidationService.validate(FINANCE_BANK_PAYMENTS_MODULE.COLLECTION, { name: input.data.name });
-    if (uniqueNameErrors) {
-      log.error('Unique field validation failed.');
-      return this.fail({ code: 422, message: ERROR_MESSAGES.VALIDATION_FAILED, errors: uniqueNameErrors });
-    }
-
     log.debug('Save the data to the database.');
     const createResponse = await this.deps.createRepository.handle(financeBankPaymentEntity.data);
 
     log.debug('Increment the code counter.');
-    await this.deps.codeGeneratorService.increment(FINANCE_BANK_PAYMENTS_MODULE.COLLECTION);
+    if (input.data.type === 'pay') {
+      await this.deps.codeGeneratorService.increment(FINANCE_BANK_PAYMENTS_MODULE.COLLECTION + '_out');
+    } else if (input.data.type === 'receive') {
+      await this.deps.codeGeneratorService.increment(FINANCE_BANK_PAYMENTS_MODULE.COLLECTION + '_in');
+    }
 
     log.debug('Rejecting update when no fields have changed.');
     const changes = this.deps.auditLogService.buildChanges(
