@@ -26,6 +26,7 @@ const makeRouter = async ({ mongoClient, database }: IBaseRouterInput) => {
   const routes: IRoute[] = [
     { method: 'post', path: '/', middlewares: [authMiddleware, idempotencyMiddleware], controller: controller.createController },
     { method: 'get', path: '/', middlewares: [authMiddleware], controller: controller.retrieveManyController },
+    { method: 'get', path: '/cash-bank-report', middlewares: [authMiddleware], controller: controller.cashBankReportController },
     { method: 'get', path: '/:id', middlewares: [authMiddleware], controller: controller.retrieveController },
     { method: 'patch', path: '/:id', middlewares: [authMiddleware, idempotencyMiddleware], controller: controller.updateController },
     { method: 'post', path: '/:id/archive', middlewares: [authMiddleware, idempotencyMiddleware], controller: controller.archiveController },

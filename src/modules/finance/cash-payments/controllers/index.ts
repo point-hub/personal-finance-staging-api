@@ -1,4 +1,5 @@
 export { archiveController } from './archive.controller';
+export { cashBankReportController } from './cash-bank-report.controller';
 export { createController } from './create.controller';
 export { deleteController } from './delete.controller';
 export { restoreController } from './restore.controller';
