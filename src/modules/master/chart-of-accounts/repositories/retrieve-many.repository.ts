@@ -122,6 +122,16 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       });
     }
 
+    // Label search
+    const searchLabel = MongoQueryBuilder.getQueryString(query, 'search.label');
+    if (searchLabel) {
+      const searchRegex = { $regex: searchLabel, $options: 'i' };
+      const fields = ['code', 'name'];
+      filters.push({
+        $or: fields.map((field) => ({ [field]: searchRegex })),
+      });
+    }
+
     // Filter Date
     MongoQueryBuilder.addDateRangeFilter(filters, 'created_at', query?.['filter.created_at_from'], query?.['filter.created_at_to']);
     MongoQueryBuilder.addDateRangeFilter(filters, 'updated_at', query?.['filter.updated_at_from'], query?.['filter.updated_at_to']);
