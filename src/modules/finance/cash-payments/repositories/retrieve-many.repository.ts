@@ -42,6 +42,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
   async handle(query?: IQuery): Promise<IRetrieveManyOutput> {
     const mongoService = new MongoService(this.database);
     const allowedFields = [
+      'type',
       'date',
       'code',
       'contact_id',

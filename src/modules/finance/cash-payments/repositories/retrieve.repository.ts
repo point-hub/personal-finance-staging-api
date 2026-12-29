@@ -30,7 +30,7 @@ export interface IRetrieveRepository {
 export type IRetrieveOutput = Omit<IFinanceCashPayment, 'created_by_id' | 'updated_by_id'> & {
   created_by: IUserReference
   updated_by: IUserReference
-} & Required<Pick<IFinanceCashPayment, 'code' | 'name'>>
+} & Required<Pick<IFinanceCashPayment, 'code'>>
 
 /**
  * Repository for retrieving a single record.

@@ -21,7 +21,7 @@ export interface IRetrieveRawRepository {
 /**
  * Represents the output of a retrieved record.
  */
-export type IRetrieveRawOutput = IFinanceCashPayment & Required<Pick<IFinanceCashPayment, 'code' | 'name'>>
+export type IRetrieveRawOutput = IFinanceCashPayment & Required<Pick<IFinanceCashPayment, 'code'>>
 
 /**
  * Repository for retrieving a single record from MongoDB.
