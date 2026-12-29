@@ -1,6 +1,14 @@
 
 import { BaseEntity } from '@/modules/_shared/entity/base.entity';
 
+export interface IFinanceCashPaymentDetail {
+  row_id: string
+  account_id: string
+  allocation_id: string
+  description: string
+  amount: number
+}
+
 /**
  * Represents an finance cashpayment document stored in the Finance Cash Payments: collection.
  */
@@ -8,17 +16,26 @@ export interface IFinanceCashPayment {
   /** Unique finance cashpayment identifier. */
   _id?: string;
 
+  /** FinanceCashPayment date. */
+  date?: string;
+
   /** FinanceCashPayment code. */
   code?: string;
 
-  /** FinanceCashPayment name. */
-  name?: string;
+  /** FinanceCashPayment contact_id. */
+  contact_id?: string;
+
+  /** FinanceCashPayment contact_type. */
+  contact_type?: string;
+
+  /** FinanceCashPayment cash_account_id. */
+  cash_account_id?: string;
+
+  /** FinanceCashPayment details. */
+  details?: IFinanceCashPaymentDetail;
 
   /** Additional notes about the finance cashpayment. */
   notes?: string;
-
-  /** Indicates whether the finance cashpayment is archived. */
-  is_archived?: boolean | null | undefined;
 
   /** Date and time when the finance cashpayment was created. */
   created_at?: Date;

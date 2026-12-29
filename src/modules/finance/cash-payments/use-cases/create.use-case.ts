@@ -14,7 +14,7 @@ import type { ICodeGeneratorService } from '@/modules/counters/services/code-gen
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
-import { CreateFinanceCashPaymentEntity } from '../entities/create.entity';
+import { CreateFinanceCashPaymentEntity, type ICreateFinanceCashPayment } from '../entities/create.entity';
 import type { ICreateRepository } from '../repositories/create.repository';
 import { createRules } from '../rules/create.rules';
 
@@ -35,16 +35,7 @@ export interface IInput {
   userAgent: IUserAgent
 
   /** Data required to create an finance cashpayment record. */
-  data: {
-    /** FinanceCashPayment record code. */
-    code: string
-
-    /** FinanceCashPayment record name. */
-    name: string
-
-    /** Additional notes or information. */
-    notes: string
-  }
+  data: ICreateFinanceCashPayment
 }
 
 /**
@@ -120,10 +111,13 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
 
     log.debug('Normalizes data.');
     const financeCashPaymentEntity = new CreateFinanceCashPaymentEntity({
+      date: input.data.date,
       code: input.data.code,
-      name: input.data.name,
+      contact_id: input.data.contact_id,
+      contact_type: input.data.contact_type,
+      details: input.data.details,
+      total: input.data.total,
       notes: input.data.notes,
-      is_archived: false,
       created_at: new Date(),
       created_by_id: input.authUser._id,
       updated_at: new Date(),

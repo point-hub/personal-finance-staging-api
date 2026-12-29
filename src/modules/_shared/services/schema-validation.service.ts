@@ -101,6 +101,7 @@ export const validate = (document: IDocument, schema: IDocument): ValidationErro
   });
 
   registerUsernameFormatRules();
+  registerAmountFormatRules();
 
   return validation.fails() ? validation.errors.errors : null;
 };
@@ -131,5 +132,13 @@ export function registerUsernameFormatRules(): void {
       return typeof value === 'string' && usernameRegex.test(value);
     },
     'The :attribute field must only contain letters, numbers, and the dot symbol (.).',
+  );
+}
+
+export function registerAmountFormatRules(): void {
+  Validatorjs.register(
+    'positive',
+    value => Number(value) > 0,
+    'The :attribute must be greater than 0.',
   );
 }

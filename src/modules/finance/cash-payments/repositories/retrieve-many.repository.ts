@@ -53,8 +53,12 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
   async handle(query?: IQuery): Promise<IRetrieveManyOutput> {
     const mongoService = new MongoService(this.database);
     const allowedFields = [
+      'date',
       'code',
-      'name',
+      'contact_id',
+      'contact_type',
+      'cash_account_id',
+      'details',
       'notes',
       'is_archived',
       'created_at',
@@ -125,11 +129,11 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     // Filter Regex
     MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
     MongoQueryBuilder.addRegexFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'search.name'));
-    
+
     // Filter Exact
     MongoQueryBuilder.addExactFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'filter.code'));
     MongoQueryBuilder.addExactFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'filter.name'));
-    
+
     // Filter Boolean
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
 
