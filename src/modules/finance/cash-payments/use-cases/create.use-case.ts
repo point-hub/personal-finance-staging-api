@@ -115,6 +115,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       code: input.data.code,
       contact_id: input.data.contact_id,
       contact_type: input.data.contact_type,
+      cash_account_id: input.data.cash_account_id,
       details: input.data.details,
       total: input.data.total,
       notes: input.data.notes,

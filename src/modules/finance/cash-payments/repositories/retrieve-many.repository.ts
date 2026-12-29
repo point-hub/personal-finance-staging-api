@@ -1,9 +1,13 @@
-
 import { type IPagination, type IPipeline, type IQuery, MongoQueryBuilder, MongoService } from '@point-hub/papi';
 import type { AggregateOptions, Db } from 'mongodb';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 import type { IRetrieveOutput } from './retrieve.repository';
+
+const CHART_OF_ACCOUNTS = 'master_chart_of_accounts';
+const ALLOCATIONS = 'master_allocations';
+const CUSTOMERS = 'master_customers';
+const SUPPLIERS = 'master_suppliers';
 
 /**
  * Defines the contract for retrieving multiple records with pagination.
@@ -25,30 +29,15 @@ export interface IRetrieveManyOutput {
 
 /**
  * Repository for retrieving multiple records with filtering, sorting, and pagination.
- *
- * Supports searching across multiple fields, filtering by individual fields,
- * and joining creator information from the users collection.
  */
 export class RetrieveManyRepository implements IRetrieveManyRepository {
-  /**
-   * Creates a new retrieve-many repository instance.
-   *
-   * @param database - MongoDB database instance.
-   * @param options - Optional MongoDB aggregation options.
-   */
   constructor(
     public database: Db,
     public options?: AggregateOptions,
   ) { }
 
   /**
-   * Retrieves multiple records based on the provided query parameters.
-   *
-   * Applies query filters before pagination, then joins creator information
-   * and projects the selected fields after pagination.
-   *
-   * @param query - Query parameters for filtering, sorting, and pagination.
-   * @returns Retrieved records and pagination metadata.
+   * Filters before pagination, then joins and projects only the current page.
    */
   async handle(query?: IQuery): Promise<IRetrieveManyOutput> {
     const mongoService = new MongoService(this.database);
@@ -57,8 +46,11 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       'code',
       'contact_id',
       'contact_type',
+      'contact',
       'cash_account_id',
+      'cash_account',
       'details',
+      'total',
       'notes',
       'is_archived',
       'created_at',
@@ -79,12 +71,25 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       afterPagination: [
         ...this.pipeJoinUser('created_by'),
         ...this.pipeJoinUser('updated_by'),
+        ...this.pipeJoinContact(),
+        ...this.pipeJoinCashAccount(),
+        ...this.pipeJoinDetails(),
         ...this.pipeProject(fields),
       ],
       aggregateOptions: {
         ...this.options,
       },
     });
+
+    console.log([
+      ...this.pipeJoinUser('created_by'),
+      ...this.pipeJoinUser('updated_by'),
+      ...this.pipeJoinContact(),
+      ...this.pipeJoinCashAccount(),
+      ...this.pipeJoinDetails(),
+      ...this.pipeProject(fields),
+    ]);
+    console.log(response.data);
 
     return {
       data: response.data.map(item =>
@@ -94,15 +99,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     };
   }
 
-  /**
-   * Builds MongoDB match stages from the provided query parameters.
-   *
-   * Multiple filters are combined using `$and`, while general search
-   * across multiple fields uses `$or`.
-   *
-   * @param query - Query parameters containing search filters.
-   * @returns MongoDB aggregation match stages.
-   */
   private pipeQueryFilter(query?: IQuery): IPipeline[] {
     const filters: Record<string, unknown>[] = [];
 
@@ -140,17 +136,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     return filters.length > 0 ? [{ $match: { $and: filters } }] : [];
   }
 
-  /**
-   * Builds aggregation stages to join user information from the users collection.
-   *
-   * Uses the specified field to find the corresponding user and includes their
-   * ID, name, username, and email in the response field.
-   *
-   * Preserves the document when no matching user is found.
-   *
-   * @param field - User reference field name (e.g. `created_by`, `updated_by`).
-   * @returns MongoDB lookup and unwind stages.
-   */
   private pipeJoinUser(field: 'created_by' | 'updated_by'): IPipeline[] {
     return [
       {
@@ -159,14 +144,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
           let: { userId: `$${field}_id` },
           pipeline: [
             { $match: { $expr: { $eq: ['$_id', '$$userId'] } } },
-            {
-              $project: {
-                _id: 1,
-                name: 1,
-                username: 1,
-                email: 1,
-              },
-            },
+            { $project: { _id: 1, name: 1, username: 1, email: 1 } },
           ],
           as: field,
         },
@@ -180,20 +158,92 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     ];
   }
 
+  /** Looks up records by ID, keeping only what the response shows. */
+  private pipeLookup(from: string, localField: string, as: string): IPipeline {
+    return {
+      $lookup: {
+        from,
+        localField,
+        foreignField: '_id',
+        pipeline: [{ $project: { _id: 1, code: 1, name: 1 } }],
+        as,
+      },
+    };
+  }
+
+  /** `contact_type` decides which collection `contact_id` belongs to. */
+  private pipeJoinContact(): IPipeline[] {
+    return [
+      this.pipeLookup(CUSTOMERS, 'contact_id', '_customers'),
+      this.pipeLookup(SUPPLIERS, 'contact_id', '_suppliers'),
+      {
+        $set: {
+          contact: {
+            $switch: {
+              branches: [
+                { case: { $in: ['$contact_type', ['customer', 'customers']] }, then: { $first: '$_customers' } },
+                { case: { $in: ['$contact_type', ['supplier', 'suppliers']] }, then: { $first: '$_suppliers' } },
+              ],
+              default: null,
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  private pipeJoinCashAccount(): IPipeline[] {
+    return [
+      this.pipeLookup(CHART_OF_ACCOUNTS, 'cash_account_id', 'cash_account'),
+      { $unwind: { path: '$cash_account', preserveNullAndEmptyArrays: true } },
+    ];
+  }
+
   /**
-   * Builds the aggregation projection stage.
-   *
-   * Includes only the fields required by the retrieve-many response,
-   * excluding all other fields from the response documents.
-   *
-   * @returns MongoDB projection stage.
+   * Adds `account` and `allocation` to every detail row. All IDs are fetched
+   * at once, then matched to their rows, which keeps the row order.
    */
+  private pipeJoinDetails(): IPipeline[] {
+    const findById = (source: string, id: string) => ({
+      $first: {
+        $filter: { input: source, cond: { $eq: ['$$this._id', id] } },
+      },
+    });
+
+    return [
+      this.pipeLookup(CHART_OF_ACCOUNTS, 'details.account_id', '_accounts'),
+      this.pipeLookup(ALLOCATIONS, 'details.allocation_id', '_allocations'),
+      {
+        $set: {
+          details: {
+            $map: {
+              input: { $ifNull: ['$details', []] },
+              as: 'detail',
+              in: {
+                $mergeObjects: [
+                  '$$detail',
+                  {
+                    account: findById('$_accounts', '$$detail.account_id'),
+                    allocation: findById('$_allocations', '$$detail.allocation_id'),
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ];
+  }
+
+  /** Includes only the requested fields, which also drops the temporary arrays. */
   private pipeProject(fields: string[]): IPipeline[] {
     return [
       {
         $project: {
           _id: 1,
           ...Object.fromEntries(fields.map(f => [f, 1])),
+          ...(fields.includes('contact_id') && { contact: 1 }),
+          ...(fields.includes('cash_account_id') && { cash_account: 1 }),
         },
       },
     ];
