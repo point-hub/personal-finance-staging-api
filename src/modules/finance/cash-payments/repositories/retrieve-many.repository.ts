@@ -1,5 +1,5 @@
 import { type IPagination, type IPipeline, type IQuery, MongoQueryBuilder, MongoService } from '@point-hub/papi';
-import type { AggregateOptions, Db } from 'mongodb';
+import { type AggregateOptions, type Db, ObjectId } from 'mongodb';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 import type { IRetrieveOutput } from './retrieve.repository';
@@ -71,6 +71,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       pageSize: query?.page_size,
       sort: query?.sort,
       afterPagination: [
+        ...this.pipeFilterDetails(query),
         ...this.pipeJoinUser('created_by'),
         ...this.pipeJoinUser('updated_by'),
         ...this.pipeJoinContact(),
@@ -82,16 +83,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         ...this.options,
       },
     });
-
-    console.log([
-      ...this.pipeJoinUser('created_by'),
-      ...this.pipeJoinUser('updated_by'),
-      ...this.pipeJoinContact(),
-      ...this.pipeJoinCashAccount(),
-      ...this.pipeJoinDetails(),
-      ...this.pipeProject(fields),
-    ]);
-    console.log(response.data);
 
     return {
       data: response.data.map(item =>
@@ -105,7 +96,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     const filters: Record<string, unknown>[] = [];
 
     if (!query) {
-      return filters;
+      return [];
     }
 
     // General search across multiple fields
@@ -143,7 +134,66 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     // Filter Boolean
     MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
 
+    // Filter Details: the same row must match all of them
+    const rowFilters: Record<string, unknown>[] = [];
+
+    MongoQueryBuilder.addObjectIdFilter(rowFilters, 'account_id', MongoQueryBuilder.getQueryString(query, 'filter.account_id'));
+    MongoQueryBuilder.addObjectIdFilter(rowFilters, 'allocation_id', MongoQueryBuilder.getQueryString(query, 'filter.allocation_id'));
+
+    const description = this.descriptionPattern(query);
+    if (description) {
+      rowFilters.push({ description: { $regex: description, $options: 'i' } });
+    }
+
+    if (rowFilters.length > 0) {
+      filters.push({ details: { $elemMatch: { $and: rowFilters } } });
+    }
+
     return filters.length > 0 ? [{ $match: { $and: filters } }] : [];
+  }
+
+  /** Description search as plain text, so characters such as ( or * are safe. */
+  private descriptionPattern(query?: IQuery): string | undefined {
+    if (!query) return undefined;
+
+    const value = MongoQueryBuilder.getQueryString(query, 'filter.description');
+
+    return value?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** Keeps only the detail rows that match every detail filter. */
+  private pipeFilterDetails(query?: IQuery): IPipeline[] {
+    if (!query) return [];
+
+    const conditions: Record<string, unknown>[] = [];
+
+    for (const field of ['account_id', 'allocation_id']) {
+      const value = MongoQueryBuilder.getQueryString(query, `filter.${field}`);
+      if (value && ObjectId.isValid(value)) {
+        conditions.push({ $eq: [`$$detail.${field}`, new ObjectId(value)] });
+      }
+    }
+
+    const description = this.descriptionPattern(query);
+    if (description) {
+      conditions.push({
+        $regexMatch: { input: { $ifNull: ['$$detail.description', ''] }, regex: description, options: 'i' },
+      });
+    }
+
+    if (conditions.length === 0) return [];
+
+    return [{
+      $set: {
+        details: {
+          $filter: {
+            input: { $ifNull: ['$details', []] },
+            as: 'detail',
+            cond: { $and: conditions },
+          },
+        },
+      },
+    }];
   }
 
   private pipeJoinUser(field: 'created_by' | 'updated_by'): IPipeline[] {
@@ -215,9 +265,14 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
    */
   private pipeJoinDetails(): IPipeline[] {
     const findById = (source: string, id: string) => ({
-      $first: {
-        $filter: { input: source, cond: { $eq: ['$$this._id', id] } },
-      },
+      $ifNull: [
+        {
+          $first: {
+            $filter: { input: source, cond: { $eq: ['$$this._id', id] } },
+          },
+        },
+        null,
+      ],
     });
 
     return [
