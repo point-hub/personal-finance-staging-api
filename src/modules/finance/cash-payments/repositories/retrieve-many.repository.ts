@@ -63,6 +63,7 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     const fields = MongoQueryBuilder.resolveFields(query?.fields, allowedFields);
 
     const pipeline: IPipeline[] = [
+      ...await this.pipeHidePrivate(query),
       ...this.pipeQueryFilter(query),
     ];
 
@@ -74,8 +75,8 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         ...this.pipeFilterDetails(query),
         ...this.pipeJoinUser('created_by'),
         ...this.pipeJoinUser('updated_by'),
-        ...this.pipeJoinContact(),
         ...this.pipeJoinCashAccount(),
+        ...this.pipeJoinContact(),
         ...this.pipeJoinDetails(),
         ...this.pipeProject(fields),
       ],
@@ -90,6 +91,52 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       ),
       pagination: response.pagination,
     };
+  }
+
+  /** Hides private accounts on payments created by other users. */
+  private async pipeHidePrivate(query?: IQuery): Promise<IPipeline[]> {
+    const accounts = await this.database
+      .collection(CHART_OF_ACCOUNTS)
+      .find({ is_private: true }, { projection: { _id: 1 }, session: this.options?.session })
+      .toArray();
+
+    console.log({
+      user_id: query?.user_id,
+      private_accounts: accounts.map(account => String(account._id)),
+    });
+
+    if (accounts.length === 0) return [];
+
+    const privateIds = accounts.map(account => account._id);
+    const value = String(query?.user_id ?? '');
+    const userId = ObjectId.isValid(value) ? new ObjectId(value) : null;
+    // Without a valid user, nobody counts as the creator
+    const isOwner = userId ? { $eq: ['$created_by_id', userId] } : false;
+    const ownRecord = userId ? [{ created_by_id: userId }] : [];
+    const visibleTotal = (type: 'receive' | 'pay', field: string) => ({
+      $cond: [
+        { $and: [{ $not: [isOwner] }, { $eq: ['$type', type] }] },
+        { $sum: '$details.amount' },
+        `$${field}`,
+      ],
+    });
+
+    return [
+      { $match: { $or: [...ownRecord, { cash_account_id: { $nin: privateIds } }] } },
+      {
+        $set: {
+          details: {
+            $filter: {
+              input: { $ifNull: ['$details', []] },
+              as: 'detail',
+              cond: { $or: [isOwner, { $not: [{ $in: ['$$detail.account_id', privateIds] }] }] },
+            },
+          },
+        },
+      },
+      { $match: { $or: [...ownRecord, { 'details.0': { $exists: true } }] } },
+      { $set: { received: visibleTotal('receive', 'received'), disbursed: visibleTotal('pay', 'disbursed') } },
+    ];
   }
 
   private pipeQueryFilter(query?: IQuery): IPipeline[] {
@@ -107,6 +154,11 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         $or: fields.map((field) => ({ [field]: searchRegex })),
       });
     }
+    console.log('=======');
+    if (!query.private) {
+      // TODO: if chart_of_accounts.private === true, then should be filtered
+    }
+    console.log('=======');
 
     // Filter Date
     MongoQueryBuilder.addDateRangeFilter(filters, 'created_at', query?.['filter.created_at_from'], query?.['filter.created_at_to']);

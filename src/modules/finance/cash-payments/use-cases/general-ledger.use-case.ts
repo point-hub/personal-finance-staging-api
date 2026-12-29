@@ -74,6 +74,8 @@ export class GeneralLedgerUseCase extends BaseUseCase<IInput, IDeps, ISuccessDat
     }
 
     log.debug('Retrieve filtered data from the database.');
+    input.query.user_id = input.authUser._id;
+    input.query.private = hasAccess(input.authUser.role?.permissions, 'master:chart-of-accounts:private');
     const response = await this.deps.generalLedgerRepository.handle(input.query);
 
     log.debug('Return a success response.');

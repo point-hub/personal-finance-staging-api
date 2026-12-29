@@ -6,6 +6,7 @@ import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 import type { IRetrieveOutput } from './retrieve.repository';
 
 export type ICashBankReportData = IRetrieveOutput & { source: 'cash' | 'bank' };
+const CHART_OF_ACCOUNTS = 'master_chart_of_accounts';
 
 /**
  * Repository contract for the combined cash and bank report.
@@ -28,10 +29,57 @@ export class CashBankReportRepository {
     public options?: AggregateOptions,
   ) { }
 
+  /** Hides private accounts on payments created by other users. */
+  private async pipeHidePrivate(query?: IQuery): Promise<IPipeline[]> {
+    const accounts = await this.database
+      .collection(CHART_OF_ACCOUNTS)
+      .find({ is_private: true }, { projection: { _id: 1 }, session: this.options?.session })
+      .toArray();
+
+    console.log({
+      user_id: query?.user_id,
+      private_accounts: accounts.map(account => String(account._id)),
+    });
+
+    if (accounts.length === 0) return [];
+
+    const privateIds = accounts.map(account => account._id);
+    const value = String(query?.user_id ?? '');
+    const userId = ObjectId.isValid(value) ? new ObjectId(value) : null;
+    // Without a valid user, nobody counts as the creator
+    const isOwner = userId ? { $eq: ['$created_by_id', userId] } : false;
+    const ownRecord = userId ? [{ created_by_id: userId }] : [];
+    const visibleTotal = (type: 'receive' | 'pay', field: string) => ({
+      $cond: [
+        { $and: [{ $not: [isOwner] }, { $eq: ['$type', type] }] },
+        { $sum: '$details.amount' },
+        `$${field}`,
+      ],
+    });
+
+    return [
+      { $match: { $or: [...ownRecord, { cash_account_id: { $nin: privateIds } }] } },
+      {
+        $set: {
+          details: {
+            $filter: {
+              input: { $ifNull: ['$details', []] },
+              as: 'detail',
+              cond: { $or: [isOwner, { $not: [{ $in: ['$$detail.account_id', privateIds] }] }] },
+            },
+          },
+        },
+      },
+      { $match: { $or: [...ownRecord, { 'details.0': { $exists: true } }] } },
+      { $set: { received: visibleTotal('receive', 'received'), disbursed: visibleTotal('pay', 'disbursed') } },
+    ];
+  }
+
+
   async handle(query: IQuery = {}): Promise<ICashBankReportOutput> {
     const response = await new MongoService(this.database).retrievePaginated<ICashBankReportData>(
       FINANCE_CASH_PAYMENTS_MODULE.COLLECTION,
-      [...this.pipeUnion(), ...this.pipeMatch(query)],
+      [...this.pipeUnion(), ...await this.pipeHidePrivate(query), ...this.pipeMatch(query)],
       {
         page: query.page,
         pageSize: query.page_size,
