@@ -95,15 +95,11 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
 
   /** Hides private accounts on payments created by other users. */
   private async pipeHidePrivate(query?: IQuery): Promise<IPipeline[]> {
+    if (String(query?.private) === 'true') return [];
     const accounts = await this.database
       .collection(CHART_OF_ACCOUNTS)
       .find({ is_private: true }, { projection: { _id: 1 }, session: this.options?.session })
       .toArray();
-
-    console.log({
-      user_id: query?.user_id,
-      private_accounts: accounts.map(account => String(account._id)),
-    });
 
     if (accounts.length === 0) return [];
 
@@ -154,11 +150,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
         $or: fields.map((field) => ({ [field]: searchRegex })),
       });
     }
-    console.log('=======');
-    if (!query.private) {
-      // TODO: if chart_of_accounts.private === true, then should be filtered
-    }
-    console.log('=======');
 
     // Filter Date
     MongoQueryBuilder.addDateRangeFilter(filters, 'created_at', query?.['filter.created_at_from'], query?.['filter.created_at_to']);

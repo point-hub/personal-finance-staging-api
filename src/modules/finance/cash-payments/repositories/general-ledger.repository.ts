@@ -181,6 +181,8 @@ export class GeneralLedgerRepository implements IGeneralLedgerRepository {
 
   /** Hides private accounts on payments created by other users. */
   private async pipeHidePrivate(query: IGeneralLedgerQuery): Promise<IPipeline[]> {
+
+    if (String(query?.private) === 'true') return [];
     const accounts = await this.database
       .collection(CHART_OF_ACCOUNTS)
       .find({ is_private: true }, { projection: { _id: 1 } })

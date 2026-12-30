@@ -87,8 +87,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       },
     });
 
-    console.log(response.data);
-
     return {
       data: response.data.map(item =>
         MongoQueryBuilder.fromObjectIds<IRetrieveOutput>(item, MASTER_SUPPLIERS_MODULE.OBJECT_ID_FIELDS),

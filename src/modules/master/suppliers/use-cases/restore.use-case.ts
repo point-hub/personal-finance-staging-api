@@ -2,6 +2,7 @@ import { BaseUseCase, type IUseCaseOutputFailed, type IUseCaseOutputSuccess } fr
 
 import type { AfterCommit } from '@/database/transaction';
 import { ERROR_MESSAGES } from '@/modules/_shared/constants/error.constants';
+import type { ICacheService } from '@/modules/_shared/services/cache.service';
 import type { IUserAgent } from '@/modules/_shared/types/user-agent.type';
 import { hasAccess } from '@/modules/_shared/utils/authorization.utils';
 import { logger } from '@/modules/_shared/utils/logger.utils';
@@ -62,6 +63,9 @@ export interface IDeps {
 
   /** Service for creating and managing audit log records. */
   auditLogService: IAuditLogService
+
+  /** Service for caching query results and invalidating them when data changes. */
+  cacheService: ICacheService
 }
 
 /**
@@ -183,6 +187,19 @@ export class RestoreUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
         },
         data: dataLog,
       });
+    });
+
+    this.deps.afterCommit(async () => {
+      log.debug('Invalidate the cache.');
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await this.deps.cacheService.invalidate(MASTER_SUPPLIERS_MODULE.COLLECTION);
+          return;
+        } catch {
+          log.error(`Cache invalidation failed (attempt ${attempt} of 3).`);
+          if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 100));
+        }
+      }
     });
 
     log.debug('Return a success response.');

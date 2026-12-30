@@ -2,6 +2,7 @@ import { BaseUseCase, type IUseCaseOutputFailed, type IUseCaseOutputSuccess } fr
 
 import type { AfterCommit } from '@/database/transaction';
 import { ERROR_MESSAGES } from '@/modules/_shared/constants/error.constants';
+import type { ICacheService } from '@/modules/_shared/services/cache.service';
 import { type ISchemaValidationService } from '@/modules/_shared/services/schema-validation.service';
 import type { IUniqueValidationService } from '@/modules/_shared/services/unique-validation.service';
 import type { IUserAgent } from '@/modules/_shared/types/user-agent.type';
@@ -62,6 +63,9 @@ export interface IDeps {
 
   /** Service for validating input against schema rules. */
   schemaValidationService: ISchemaValidationService
+
+  /** Service for caching query results and invalidating them when data changes. */
+  cacheService: ICacheService
 }
 
 /**
@@ -98,7 +102,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
 
     log.debug('Verify that the user has permission to perform this action.');
     if (!hasAccess(input.authUser.role?.permissions, 'master:suppliers:create')) {
-      log.error('Forbidden request. User does not have permission "master:suppliers:update".');
+      log.error('Forbidden request. User does not have permission "master:suppliers:create".');
       return this.fail({ code: 403, message: ERROR_MESSAGES.FORBIDDEN });
     }
 
@@ -192,6 +196,19 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
         },
         data: dataLog,
       });
+    });
+
+    this.deps.afterCommit(async () => {
+      log.debug('Invalidate the cache.');
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await this.deps.cacheService.invalidate(MASTER_SUPPLIERS_MODULE.COLLECTION);
+          return;
+        } catch {
+          log.error(`Cache invalidation failed (attempt ${attempt} of 3).`);
+          if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 100));
+        }
+      }
     });
 
     log.debug('Return a success response.');

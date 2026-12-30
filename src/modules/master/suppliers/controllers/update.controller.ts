@@ -1,6 +1,7 @@
 import { ApiError, type IController, type IControllerInput } from '@point-hub/papi';
 
 import { runInTransaction, UseCaseFailed } from '@/database/transaction';
+import { cacheService } from '@/modules/_shared/services/cache.service';
 import { SchemaValidationService } from '@/modules/_shared/services/schema-validation.service';
 import { UniqueValidationService } from '@/modules/_shared/services/unique-validation.service';
 import { AblyService } from '@/modules/ably/services/ably.service';
@@ -57,6 +58,7 @@ export const updateController: IController = async (controllerInput: IController
         uniqueValidationService: new UniqueValidationService(controllerInput.database, { session }),
         schemaValidationService: SchemaValidationService,
         afterCommit,
+        cacheService,
       });
 
       const result = await updateUseCase.handle({

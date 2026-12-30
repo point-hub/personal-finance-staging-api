@@ -1,5 +1,7 @@
 import type { IController, IControllerInput } from '@point-hub/papi';
 
+import { cacheService } from '@/modules/_shared/services/cache.service';
+
 import { RetrieveManyRepository } from '../repositories/retrieve-many.repository';
 import { RetrieveManyUseCase } from '../use-cases/retrieve-many.use-case';
 
@@ -10,6 +12,7 @@ export const retrieveManyController: IController = async (controllerInput: ICont
   // Initialize use case with dependencies
   const retrieveManyUseCase = new RetrieveManyUseCase({
     retrieveManyRepository,
+    cacheService,
   });
 
   // Execute business logic

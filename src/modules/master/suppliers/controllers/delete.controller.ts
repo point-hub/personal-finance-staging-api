@@ -1,6 +1,7 @@
 import { ApiError, type IController, type IControllerInput } from '@point-hub/papi';
 
 import { runInTransaction, UseCaseFailed } from '@/database/transaction';
+import { cacheService } from '@/modules/_shared/services/cache.service';
 import { AblyService } from '@/modules/ably/services/ably.service';
 import { AuditLogService } from '@/modules/audit-logs/services/audit-log.service';
 import { DuplicateRequestError } from '@/modules/idempotency/errors';
@@ -53,6 +54,7 @@ export const deleteController: IController = async (controllerInput: IController
         ablyService: AblyService,
         auditLogService: new AuditLogService(controllerInput.database, { session }),
         afterCommit,
+        cacheService,
       });
 
       const result = await deleteUseCase.handle({
