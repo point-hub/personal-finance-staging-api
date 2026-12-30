@@ -9,6 +9,7 @@ import { CodeGeneratorService } from '@/modules/counters/services/code-generator
 import { DuplicateRequestError } from '@/modules/idempotency/errors';
 import { handleDuplicateRequest } from '@/modules/idempotency/helpers/handle-duplicate-request.helper';
 import { buildIdempotencyService } from '@/modules/idempotency/services/idempotency.service';
+import { JournalService } from '@/modules/journals/services/journal.service';
 
 import { CreateRepository } from '../repositories/create.repository';
 import { CreateUseCase } from '../use-cases/create.use-case';
@@ -55,6 +56,7 @@ export const createController: IController = async (controllerInput: IController
         createRepository: new CreateRepository(controllerInput.database, { session }),
         codeGeneratorService: new CodeGeneratorService(controllerInput.database, { session }),
         uniqueValidationService: new UniqueValidationService(controllerInput.database, { session }),
+        journalService: new JournalService(controllerInput.database, { session }),
         schemaValidationService: SchemaValidationService,
         afterCommit,
       });

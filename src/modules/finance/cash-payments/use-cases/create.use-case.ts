@@ -11,6 +11,7 @@ import type { IAblyService } from '@/modules/ably/services/ably.service';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.service';
 import type { ICodeGeneratorService } from '@/modules/counters/services/code-generator.service';
+import type { IJournalEntries, IJournalService } from '@/modules/journals/services/journal.service';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
@@ -63,6 +64,8 @@ export interface IDeps {
 
   /** Service for validating input against schema rules. */
   schemaValidationService: ISchemaValidationService
+
+  journalService: IJournalService
 }
 
 /**
@@ -148,6 +151,11 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     log.debug('Save the data to the database.');
     const createResponse = await this.deps.createRepository.handle(financeCashPaymentEntity.data);
 
+    log.debug('Create the journal entries.');
+    await this.deps.journalService.entry(
+      this.buildJournalEntries(input, createResponse.inserted_id),
+    );
+
     log.debug('Increment the code counter.');
     if (input.data.type === 'pay') {
       await this.deps.codeGeneratorService.increment(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION + '_out');
@@ -208,5 +216,61 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     return this.success({
       inserted_id: createResponse.inserted_id,
     });
+  }
+
+  /**
+   * Creates an offsetting pair for each detail.
+   * Pay: debit the detail account, credit cash.
+   * Receive: debit cash, credit the detail account.
+   */
+  private buildJournalEntries(input: IInput, sourceId: string): IJournalEntries[] {
+    const { data } = input;
+    const isPay = data.type === 'pay';
+    const details = data.details ?? [];
+
+    const source = {
+      date: new Date(data.date as string),
+      source_type: FINANCE_CASH_PAYMENTS_MODULE.COLLECTION,
+      source_id: sourceId,
+      created_by_id: input.authUser?._id,
+    };
+
+    const cashLine = (amount: number, description: string): IJournalEntries => ({
+      ...source,
+      chart_of_account_id: data.cash_account_id as string,
+      description,
+      // A negative amount goes to the opposite side.
+      debit: isPay ? Math.max(-amount, 0) : Math.max(amount, 0),
+      credit: isPay ? Math.max(amount, 0) : Math.max(-amount, 0),
+    });
+
+    const entries = details.flatMap((detail): IJournalEntries[] => {
+      const amount = Number(detail.amount);
+      const description = detail.description ?? data.notes ?? '';
+
+      const detailLine: IJournalEntries = {
+        ...source,
+        chart_of_account_id: detail.account_id as string,
+        allocation_id: detail.allocation_id,
+        subledger_type: data.contact_type,
+        subledger_id: data.contact_id,
+        description,
+        debit: isPay ? amount : 0,
+        credit: isPay ? 0 : amount,
+      };
+
+      return [detailLine, cashLine(amount, description)];
+    });
+
+    // Cash total that the details don't cover, such as a rounding gap.
+    const cashAmount = Number(isPay ? data.disbursed : data.received);
+    const detailTotal = details.reduce((total, detail) => total + Number(detail.amount), 0);
+    const gap = Number((cashAmount - detailTotal).toFixed(4));
+
+    if (gap !== 0) {
+      entries.push(cashLine(gap, 'Rounding difference'));
+    }
+
+    return entries;
   }
 }

@@ -54,7 +54,7 @@ export interface ICreateManyResponse {
 /**
  * Contract for journal operations.
  */
-export interface ICreateJournalService {
+export interface IJournalService {
   entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
 }
 
@@ -72,7 +72,7 @@ export interface ICreateJournalService {
  *   { ...source, chart_of_account_id: taxId, description: 'VAT', debit: 0, credit: 11000 },
  * ]);
  */
-export class JournalService implements ICreateJournalService {
+export class JournalService implements IJournalService {
   private createManyRepository;
 
   /**
