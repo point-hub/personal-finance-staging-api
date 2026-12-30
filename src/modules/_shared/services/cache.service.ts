@@ -5,13 +5,14 @@ import { createClient } from 'redis';
 import redisConfig from '@/config/redis';
 
 export interface ICacheService {
-  buildKey(namespace: string, params: unknown): Promise<string | null>
+  buildKey(namespace: string, params: unknown): Promise<string>
   get<T>(key: string): Promise<T | null>
-  set(key: string, value: unknown, ttlSeconds: number): Promise<void>
+  set(key: string, value: unknown, ttlSeconds?: number): Promise<void>
   invalidate(namespace: string): Promise<void>
   clearAll(): Promise<number>
 }
 
+const KEY_PREFIX = 'cache';
 const DEFAULT_TTL_SECONDS = 300; // 5 minutes
 
 const stableStringify = (value: unknown): string =>
@@ -46,13 +47,22 @@ const safe = async <T>(operation: () => Promise<T>, fallback: T): Promise<T> => 
   }
 };
 
+// Deletes all keys matching the pattern and returns how many were deleted
+const deleteByPattern = async (pattern: string): Promise<number> => {
+  if (!client.isReady) throw new Error('Redis is not connected');
+
+  let deleted = 0;
+  for await (const keys of client.scanIterator({ MATCH: pattern, COUNT: 100 })) {
+    if (keys.length > 0) deleted += await client.unlink(keys);
+  }
+  return deleted;
+};
+
 export const cacheService: ICacheService = {
-  buildKey: (namespace, params) =>
-    safe<string | null>(async () => {
-      const version = (await client.get(`${namespace}:version`)) ?? '0';
-      const hash = createHash('sha256').update(stableStringify(params)).digest('hex');
-      return `${namespace}:v${version}:${hash}`;
-    }, null),
+  buildKey: async (namespace, params) => {
+    const hash = createHash('sha256').update(stableStringify(params)).digest('hex');
+    return `${KEY_PREFIX}:${namespace}:${hash}`;
+  },
 
   get: <T>(key: string) =>
     safe<T | null>(async () => {
@@ -66,25 +76,13 @@ export const cacheService: ICacheService = {
     }, undefined),
 
   invalidate: async namespace => {
-    const bumped = await safe(async () => (await client.incr(`${namespace}:version`)) > 0, false);
-    if (bumped) return;
-
-    await safe<void>(async () => {
-      for await (const keys of client.scanIterator({ MATCH: `${namespace}:v[0-9]*`, COUNT: 100 })) {
-        if (keys.length > 0) await client.unlink(keys);
-      }
-    }, undefined);
-  },
-
-  clearAll: async () => {
-    // No safe() here: a panic button should report failure
-    if (!client.isReady) throw new Error('Redis is not connected');
-
-    let deleted = 0;
-    // Matches keys like "roles:v2:<hash>", but not "roles:version"
-    for await (const keys of client.scanIterator({ MATCH: '*:v[0-9]*:*', COUNT: 100 })) {
-      if (keys.length > 0) deleted += await client.unlink(keys);
+    try {
+      await deleteByPattern(`${KEY_PREFIX}:${namespace}:*`);
+    } catch (error) {
+      // Don't fail the request, but record that old data may remain
+      console.log(`Cache invalidation failed for "${namespace}":`, String(error));
     }
-    return deleted;
   },
+
+  clearAll: () => deleteByPattern(`${KEY_PREFIX}:*`),
 };

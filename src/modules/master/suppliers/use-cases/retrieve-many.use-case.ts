@@ -99,7 +99,7 @@ export class RetrieveManyUseCase extends BaseUseCase<IInput, IDeps, ISuccessData
     log.debug('Cache the response.');
     if (cacheKey) {
       try {
-        await this.deps.cacheService.set(cacheKey, result, 300); // 5 minutes
+        await this.deps.cacheService.set(cacheKey, result, 3600); // 5 minutes
       } catch {
         log.error('Cache write failed.');
       }
