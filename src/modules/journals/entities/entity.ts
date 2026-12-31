@@ -45,6 +45,9 @@ export interface IJournal {
 
   /** ID of the user who created the journal. */
   created_by_id?: string
+
+  /** ID of the user who created the journal. */
+  status?: string
 }
 
 /**

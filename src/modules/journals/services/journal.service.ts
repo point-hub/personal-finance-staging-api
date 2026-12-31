@@ -1,7 +1,7 @@
 import { type Db, ObjectId } from 'mongodb';
 
 import { JOURNALS_MODULE } from '../constants';
-import { CreateJournalEntity, type ICreateJournal } from '../entities/create.entity';
+import { type IJournal, JournalEntity } from '../entities/entity';
 import { CreateManyRepository } from '../repositories/create-many.repository';
 import { toDebitCredit } from '../utils/to-debit-credit';
 
@@ -14,11 +14,31 @@ const DIFF_CHART_OF_ACCOUNT_ID = '000000000000000000000d1f';
 /** Largest difference posted to the diff account. Larger ones are rejected. */
 const MAX_DIFF = 1;
 
+/** Contract for journal operations. */
+export interface IJournalService {
+  /**
+   * Posts the lines of one journal entry.
+   *
+   * @param journalEntries - Debit and credit lines of one transaction.
+   * @returns IDs and number of the inserted lines.
+   */
+  entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
+
+  /**
+   * Cancels all posted lines of a document.
+   *
+   * @param sourceType - Type of the source document.
+   * @param sourceId - ID of the source document.
+   * @param userId - User who triggers the reversal.
+   */
+  reverse(sourceType: string, sourceId: string, userId?: string): Promise<void>
+}
+
 /**
  * Input data for one journal line. The service sets the status.
  */
-export type IJournalEntries = Omit<ICreateJournal, '_id' | 'status'> &
-  Required<Pick<ICreateJournal,
+export type IJournalEntries = Omit<IJournal, '_id' | 'status'> &
+  Required<Pick<IJournal,
     | 'date'
     | 'source_type'
     | 'source_id'
@@ -34,12 +54,6 @@ export interface ICreateManyResponse {
   inserted_count: number
 }
 
-/** Contract for journal operations. */
-export interface ICreateJournalService {
-  entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
-  reverse(sourceType: string, sourceId: string, userId?: string): Promise<void>
-}
-
 /**
  * Service for creating and reversing journal entries.
  *
@@ -48,7 +62,7 @@ export interface ICreateJournalService {
  * - reversed: original line that has been cancelled.
  * - reversal: line that cancels a reversed line.
  */
-export class JournalService implements ICreateJournalService {
+export class JournalService implements IJournalService {
   private createManyRepository;
 
   /**
@@ -91,18 +105,18 @@ export class JournalService implements ICreateJournalService {
     }
 
     const reversals: IJournalEntries[] = postedLines.map((line) => ({
-      date: line.date,
+      date: line['date'],
       source_type: sourceType,
       source_id: sourceId,
-      chart_of_account_id: String(line.chart_of_account_id),
+      chart_of_account_id: String(line['chart_of_account_id']),
       // Add optional fields only when the original line has them.
-      ...(line.allocation_id && { allocation_id: String(line.allocation_id) }),
-      ...(line.subledger_type && { subledger_type: line.subledger_type }),
-      ...(line.subledger_id && { subledger_id: String(line.subledger_id) }),
+      ...(line['allocation_id'] && { allocation_id: String(line['allocation_id']) }),
+      ...(line['subledger_type'] && { subledger_type: line['subledger_type'] }),
+      ...(line['subledger_id'] && { subledger_id: String(line['subledger_id']) }),
       created_by_id: userId,
-      description: 'Reversal',
-      debit: line.credit,
-      credit: line.debit,
+      description: `[Reversal] ${line['description'] ?? ''}`.trim(),
+      debit: line['credit'],
+      credit: line['debit'],
     }));
 
     await this.insert(reversals, 'reversal');
@@ -133,7 +147,7 @@ export class JournalService implements ICreateJournalService {
 
     const createdAt = new Date();
     const data = balanced.map((line) =>
-      new CreateJournalEntity({ ...line, status, created_at: line.created_at ?? createdAt }).data,
+      new JournalEntity({ ...line, status, created_at: line.created_at ?? createdAt }).data,
     );
 
     return await this.createManyRepository.handle(data);

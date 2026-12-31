@@ -6,6 +6,19 @@ import type { ICreateFinanceCashPayment } from '../entities/create.entity';
 
 type IDetail = NonNullable<ICreateFinanceCashPayment['details']>[number];
 
+/** The payment fields needed to build journal lines. */
+export type IJournalPayment = Partial<Pick<ICreateFinanceCashPayment,
+  | 'type'
+  | 'date'
+  | 'cash_account_id'
+  | 'contact_type'
+  | 'contact_id'
+  | 'details'
+  | 'received'
+  | 'disbursed'
+  | 'notes'
+>>;
+
 /**
  * Builds the journal lines of a cash payment. Used by create and update.
  *
@@ -18,7 +31,7 @@ type IDetail = NonNullable<ICreateFinanceCashPayment['details']>[number];
  * @param userId - User who creates or updates the payment.
  */
 export function buildJournalEntries(
-  payment: ICreateFinanceCashPayment,
+  payment: IJournalPayment,
   sourceId: string,
   userId?: string,
 ): IJournalEntries[] {

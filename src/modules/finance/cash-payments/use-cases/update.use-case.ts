@@ -10,7 +10,7 @@ import { logger } from '@/modules/_shared/utils/logger.utils';
 import type { IAblyService } from '@/modules/ably/services/ably.service';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.service';
-import type { ICreateJournalService } from '@/modules/journals/services/journal.service';
+import type { IJournalService } from '@/modules/journals/services/journal.service';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
@@ -75,7 +75,7 @@ export interface IDeps {
   /** Service for checking unique field constraints. */
   uniqueValidationService: IUniqueValidationService
 
-  journalService: ICreateJournalService
+  journalService: IJournalService
 }
 
 /**
