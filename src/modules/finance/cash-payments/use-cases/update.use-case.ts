@@ -10,6 +10,7 @@ import { logger } from '@/modules/_shared/utils/logger.utils';
 import type { IAblyService } from '@/modules/ably/services/ably.service';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.service';
+import type { ICreateJournalService } from '@/modules/journals/services/journal.service';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
@@ -18,6 +19,7 @@ import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.reposi
 import type { IUpdateRepository } from '../repositories/update.repository';
 import { updatePayRules } from '../rules/update-pay.rules';
 import { updateReceiveRules } from '../rules/update-receive.rules';
+import { buildJournalEntries } from '../utils/build-journal-entries';
 
 /**
  * Defines the input required to update an finance cashpayment record.
@@ -72,6 +74,8 @@ export interface IDeps {
 
   /** Service for checking unique field constraints. */
   uniqueValidationService: IUniqueValidationService
+
+  journalService: ICreateJournalService
 }
 
 /**
@@ -172,6 +176,12 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
       log.error('Record not found.');
       return this.fail({ code: 404, message: ERROR_MESSAGES.NOT_FOUND });
     }
+
+    log.debug('Create the journal entries.');
+    await this.deps.journalService.reverse(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION, input.filter._id, input.authUser._id);
+    await this.deps.journalService.entry(
+      buildJournalEntries(updatedRecord, input.filter._id, input.authUser._id),
+    );
 
     log.debug('Rejecting update when no fields have changed.');
     const changes = this.deps.auditLogService.buildChanges(

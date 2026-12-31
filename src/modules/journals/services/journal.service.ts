@@ -1,7 +1,9 @@
-import type { Db } from 'mongodb';
+import { type Db, ObjectId } from 'mongodb';
 
+import { JOURNALS_MODULE } from '../constants';
 import { CreateJournalEntity, type ICreateJournal } from '../entities/create.entity';
 import { CreateManyRepository } from '../repositories/create-many.repository';
+import { toDebitCredit } from '../utils/to-debit-credit';
 
 /**
  * Temporary ID of the differences_expense chart of account.
@@ -9,27 +11,13 @@ import { CreateManyRepository } from '../repositories/create-many.repository';
  */
 const DIFF_CHART_OF_ACCOUNT_ID = '000000000000000000000d1f';
 
-/**
- * Largest difference posted to the diff account, in currency units.
- *
- * @example
- * // Posted: debit 1000, three credits of 333.33 (999.99 in total).
- * // Adds differences_expense: debit 0, credit 0.01
- *
- * @example
- * // Posted: debit 1000, credit 999.25.
- * // Adds differences_expense: debit 0, credit 0.75
- *
- * @example
- * // Rejected: debit 1000, credit 998.50.
- * // Throws "Journal entry is not balanced by 1.5."
- */
+/** Largest difference posted to the diff account. Larger ones are rejected. */
 const MAX_DIFF = 1;
 
 /**
- * Input data for creating a journal line.
+ * Input data for one journal line. The service sets the status.
  */
-export type IJournalEntries = Omit<ICreateJournal, '_id'> &
+export type IJournalEntries = Omit<ICreateJournal, '_id' | 'status'> &
   Required<Pick<ICreateJournal,
     | 'date'
     | 'source_type'
@@ -38,48 +26,34 @@ export type IJournalEntries = Omit<ICreateJournal, '_id'> &
     | 'description'
     | 'debit'
     | 'credit'
-  >>
+  >>;
 
-/**
- * Response returned after creating multiple journal lines.
- */
+/** Response returned after creating journal lines. */
 export interface ICreateManyResponse {
-  /** IDs of the inserted journal lines. */
   inserted_ids: string[]
-
-  /** Number of inserted journal lines. */
   inserted_count: number
 }
 
-/**
- * Contract for journal operations.
- */
-export interface IJournalService {
+/** Contract for journal operations. */
+export interface ICreateJournalService {
   entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
+  reverse(sourceType: string, sourceId: string, userId?: string): Promise<void>
 }
 
 /**
- * Service for creating journal entries.
+ * Service for creating and reversing journal entries.
  *
- * @example
- * // Call from another module, inside its MongoDB transaction.
- * const journalService = new JournalService(database, { session });
- * const source = { date: invoice.date, source_type: 'invoice', source_id: invoice._id };
- *
- * await journalService.entry([
- *   { ...source, chart_of_account_id: receivableId, description: 'Receivable', debit: 111000, credit: 0 },
- *   { ...source, chart_of_account_id: revenueId, description: 'Sales', debit: 0, credit: 100000 },
- *   { ...source, chart_of_account_id: taxId, description: 'VAT', debit: 0, credit: 11000 },
- * ]);
+ * Line status:
+ * - posted: active line.
+ * - reversed: original line that has been cancelled.
+ * - reversal: line that cancels a reversed line.
  */
-export class JournalService implements IJournalService {
+export class JournalService implements ICreateJournalService {
   private createManyRepository;
 
   /**
-   * Creates a journal service instance.
-   *
    * @param database - MongoDB database instance.
-   * @param options - Default MongoDB insertion options (e.g. session).
+   * @param options - MongoDB options. Pass the transaction session here.
    */
   constructor(
     public database: Db,
@@ -89,61 +63,83 @@ export class JournalService implements IJournalService {
   }
 
   /**
-   * Inserts the lines of one journal entry.
+   * Posts the lines of one journal entry.
    *
    * @param journalEntries - Debit and credit lines of one transaction.
    * @throws Error when a line is invalid or the entry is not balanced.
-   *
-   * @example
-   * // Splitting 100 into three: give the remainder to the last line.
-   * await journalService.entry([
-   *   { ...source, chart_of_account_id: cashId, description: 'Cash', debit: 100, credit: 0 },
-   *   { ...source, chart_of_account_id: aId, description: 'Share A', debit: 0, credit: 33.33 },
-   *   { ...source, chart_of_account_id: bId, description: 'Share B', debit: 0, credit: 33.33 },
-   *   { ...source, chart_of_account_id: cId, description: 'Share C', debit: 0, credit: 33.34 },
-   * ]);
-   *
-   * // Invoice of 1000 with three items of 333.33 (999.99 in total).
-   * await journalService.entry([
-   *   { ...source, chart_of_account_id: receivableId, description: 'Invoice', debit: 1000, credit: 0 },
-   *   { ...source, chart_of_account_id: itemAId, description: 'Item A', debit: 0, credit: 333.33 },
-   *   { ...source, chart_of_account_id: itemBId, description: 'Item B', debit: 0, credit: 333.33 },
-   *   { ...source, chart_of_account_id: itemCId, description: 'Item C', debit: 0, credit: 333.33 },
-   * ]);
-   * // Also inserts differences_expense: debit 0, credit 0.01
    */
   async entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse> {
+    return await this.insert(journalEntries, 'posted');
+  }
+
+  /**
+   * Cancels all posted lines of a document. Call it inside a transaction.
+   *
+   * @param sourceType - Type of the source document.
+   * @param sourceId - ID of the source document.
+   * @param userId - User who triggers the reversal.
+   */
+  async reverse(sourceType: string, sourceId: string, userId?: string): Promise<void> {
+    const collection = this.database.collection(JOURNALS_MODULE.COLLECTION);
+
+    const postedLines = await collection
+      .find({ source_type: sourceType, source_id: new ObjectId(sourceId), status: 'posted' }, this.options)
+      .toArray();
+
+    if (!postedLines.length) {
+      return;
+    }
+
+    const reversals: IJournalEntries[] = postedLines.map((line) => ({
+      date: line.date,
+      source_type: sourceType,
+      source_id: sourceId,
+      chart_of_account_id: String(line.chart_of_account_id),
+      // Add optional fields only when the original line has them.
+      ...(line.allocation_id && { allocation_id: String(line.allocation_id) }),
+      ...(line.subledger_type && { subledger_type: line.subledger_type }),
+      ...(line.subledger_id && { subledger_id: String(line.subledger_id) }),
+      created_by_id: userId,
+      description: 'Reversal',
+      debit: line.credit,
+      credit: line.debit,
+    }));
+
+    await this.insert(reversals, 'reversal');
+
+    await collection.updateMany(
+      { _id: { $in: postedLines.map((line) => line._id) } },
+      { $set: { status: 'reversed' } },
+      this.options,
+    );
+  }
+
+  /** Validates, balances and saves lines with the given status. */
+  private async insert(
+    journalEntries: IJournalEntries[],
+    status: 'posted' | 'reversal',
+  ): Promise<ICreateManyResponse> {
     if (journalEntries.length < 2) {
       throw new Error('Journal entry needs at least 2 lines.');
     }
 
     journalEntries.forEach((line) => this.validateLine(line));
     const balanced = this.handleFloatingDiff(journalEntries);
+    const diff = this.getDiff(balanced);
 
-    if (!this.isBalance(balanced)) {
-      throw new Error(`Journal entry is not balanced by ${this.getDiff(balanced)}.`);
+    if (diff !== 0) {
+      throw new Error(`Journal entry is not balanced by ${diff}.`);
     }
 
+    const createdAt = new Date();
     const data = balanced.map((line) =>
-      new CreateJournalEntity({ ...line, created_at: new Date() }).data,
+      new CreateJournalEntity({ ...line, status, created_at: line.created_at ?? createdAt }).data,
     );
 
     return await this.createManyRepository.handle(data);
   }
 
-  /** Checks whether total debit equals total credit. */
-  private isBalance(journalEntries: IJournalEntries[]): boolean {
-    return this.getDiff(journalEntries) === 0;
-  }
-
-  /**
-   * Adds a line to the diff account when the difference is within MAX_DIFF.
-   * Larger differences are left for isBalance() to reject.
-   *
-   * @example
-   * // Total debit 100 and total credit 99.99
-   * // adds: { description: 'Rounding difference', debit: 0, credit: 0.01 }
-   */
+  /** Adds a line to the diff account when the difference is within MAX_DIFF. */
   private handleFloatingDiff(journalEntries: IJournalEntries[]): IJournalEntries[] {
     const diff = this.getDiff(journalEntries);
 
@@ -162,8 +158,8 @@ export class JournalService implements IJournalService {
         created_by_id,
         chart_of_account_id: DIFF_CHART_OF_ACCOUNT_ID,
         description: 'Rounding difference',
-        debit: diff < 0 ? -diff : 0,
-        credit: diff > 0 ? diff : 0,
+        // Opposite of the difference, so the entry balances.
+        ...toDebitCredit(-diff),
       },
     ];
   }

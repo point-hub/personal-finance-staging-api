@@ -15,7 +15,7 @@ export const schema: ISchema[] = [
     unique: [[]],
     uniqueIfExists: [[]],
     indexes: [
-      { spec: ['source_type', 'source_id'], options: {} },
+      { spec: ['source_type', 'source_id', 'status'], options: {} },
       { spec: ['chart_of_account_id', 'date'], options: {} },
       { spec: ['subledger_type', 'subledger_id', 'date'], options: {} },
     ],
@@ -28,60 +28,67 @@ export const schema: ISchema[] = [
         'chart_of_account_id',
         'debit',
         'credit',
+        'status',
       ],
       additionalProperties: false,
       properties: {
         _id: {
           bsonType: 'objectId',
-          description: 'Unique ID for this journals.',
+          description: 'Unique ID for this journal line.',
         },
         date: {
           bsonType: 'date',
-          description: '',
+          description: 'Accounting date.',
         },
         source_type: {
           bsonType: 'string',
-          description: '',
+          description: 'Type of the source document.',
         },
         source_id: {
           bsonType: 'objectId',
-          description: '',
+          description: 'ID of the source document.',
         },
         chart_of_account_id: {
           bsonType: 'objectId',
-          description: '',
+          description: 'Account being debited or credited.',
         },
         subledger_type: {
           bsonType: 'string',
-          description: '',
+          description: 'Type of subledger (e.g. customer, supplier).',
         },
         subledger_id: {
-          bsonType: 'objectId',
-          description: '',
+          bsonType: ['objectId', 'string'],
+          description: 'ID of the subledger record.',
         },
         allocation_id: {
           bsonType: 'objectId',
-          description: '',
+          description: 'ID of the allocation.',
         },
         description: {
           bsonType: 'string',
-          description: '',
+          description: 'Line memo.',
         },
         debit: {
           bsonType: 'number',
-          description: '',
+          minimum: 0,
+          description: 'Debit amount. 0 for credit lines.',
         },
         credit: {
           bsonType: 'number',
-          description: '',
+          minimum: 0,
+          description: 'Credit amount. 0 for debit lines.',
+        },
+        status: {
+          enum: ['posted', 'reversed', 'reversal'],
+          description: 'State of the line.',
         },
         created_at: {
           bsonType: 'date',
-          description: 'Timestamp indicating when the action was performed.',
+          description: 'Timestamp when the line was created.',
         },
         created_by_id: {
           bsonType: 'objectId',
-          description: 'The ID of the user who created this record.',
+          description: 'User who created the line.',
         },
       },
     },

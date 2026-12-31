@@ -19,6 +19,7 @@ import { CreateFinanceCashPaymentEntity, type ICreateFinanceCashPayment } from '
 import type { ICreateRepository } from '../repositories/create.repository';
 import { createPayRules } from '../rules/create-pay.rules';
 import { createReceiveRules } from '../rules/create-receive.rules';
+import { buildJournalEntries } from '../utils/build-journal-entries';
 
 /**
  * Defines the input required to create an finance cashpayment record.
@@ -153,7 +154,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
 
     log.debug('Create the journal entries.');
     await this.deps.journalService.entry(
-      this.buildJournalEntries(input, createResponse.inserted_id),
+      buildJournalEntries(financeCashPaymentEntity.data, createResponse.inserted_id, input.authUser._id),
     );
 
     log.debug('Increment the code counter.');
@@ -216,61 +217,5 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     return this.success({
       inserted_id: createResponse.inserted_id,
     });
-  }
-
-  /**
-   * Creates an offsetting pair for each detail.
-   * Pay: debit the detail account, credit cash.
-   * Receive: debit cash, credit the detail account.
-   */
-  private buildJournalEntries(input: IInput, sourceId: string): IJournalEntries[] {
-    const { data } = input;
-    const isPay = data.type === 'pay';
-    const details = data.details ?? [];
-
-    const source = {
-      date: new Date(data.date as string),
-      source_type: FINANCE_CASH_PAYMENTS_MODULE.COLLECTION,
-      source_id: sourceId,
-      created_by_id: input.authUser?._id,
-    };
-
-    const cashLine = (amount: number, description: string): IJournalEntries => ({
-      ...source,
-      chart_of_account_id: data.cash_account_id as string,
-      description,
-      // A negative amount goes to the opposite side.
-      debit: isPay ? Math.max(-amount, 0) : Math.max(amount, 0),
-      credit: isPay ? Math.max(amount, 0) : Math.max(-amount, 0),
-    });
-
-    const entries = details.flatMap((detail): IJournalEntries[] => {
-      const amount = Number(detail.amount);
-      const description = detail.description ?? data.notes ?? '';
-
-      const detailLine: IJournalEntries = {
-        ...source,
-        chart_of_account_id: detail.account_id as string,
-        allocation_id: detail.allocation_id,
-        subledger_type: data.contact_type,
-        subledger_id: data.contact_id,
-        description,
-        debit: isPay ? amount : 0,
-        credit: isPay ? 0 : amount,
-      };
-
-      return [detailLine, cashLine(amount, description)];
-    });
-
-    // Cash total that the details don't cover, such as a rounding gap.
-    const cashAmount = Number(isPay ? data.disbursed : data.received);
-    const detailTotal = details.reduce((total, detail) => total + Number(detail.amount), 0);
-    const gap = Number((cashAmount - detailTotal).toFixed(4));
-
-    if (gap !== 0) {
-      entries.push(cashLine(gap, 'Rounding difference'));
-    }
-
-    return entries;
   }
 }

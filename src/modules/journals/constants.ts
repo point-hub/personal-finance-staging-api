@@ -1,7 +1,13 @@
 export const JOURNALS_MODULE = {
   NAME: 'journals',
   COLLECTION: 'journals',
-  OBJECT_ID_FIELDS: ['_id', 'actor_id', 'entity_id'],
+  OBJECT_ID_FIELDS: [
+    '_id',
+    'source_id',
+    'chart_of_account_id',
+    'allocation_id',
+    'created_by_id',
+  ],
   REDACT_FIELDS: [],
   ACTOR_TYPE: {
     USER: 'user',
