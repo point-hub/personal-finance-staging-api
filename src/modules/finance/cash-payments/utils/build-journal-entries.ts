@@ -1,5 +1,5 @@
-import type { IJournalEntries } from '@/modules/journals/services/journal.service';
-import { toDebitCredit } from '@/modules/journals/utils/to-debit-credit';
+import type { IAccountingJournalEntries } from '@/modules/accounting/journals/services/journal.service';
+import { toDebitCredit } from '@/modules/accounting/journals/utils/to-debit-credit';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
 import type { ICreateFinanceCashPayment } from '../entities/create.entity';
@@ -34,7 +34,7 @@ export function buildJournalEntries(
   payment: IJournalPayment,
   sourceId: string,
   userId?: string,
-): IJournalEntries[] {
+): IAccountingJournalEntries[] {
   const details = payment.details ?? [];
   const isPay = payment.type === 'pay';
 
@@ -46,7 +46,7 @@ export function buildJournalEntries(
   };
 
   /** Line for the account chosen in a payment detail. */
-  const detailLine = (detail: IDetail): IJournalEntries => ({
+  const detailLine = (detail: IDetail): IAccountingJournalEntries => ({
     ...common,
     chart_of_account_id: detail.account_id as string,
     allocation_id: detail.allocation_id,
@@ -57,7 +57,7 @@ export function buildJournalEntries(
   });
 
   /** Line for the cash account. It takes the opposite side of a detail line. */
-  const cashLine = (amount: number, description?: string): IJournalEntries => ({
+  const cashLine = (amount: number, description?: string): IAccountingJournalEntries => ({
     ...common,
     chart_of_account_id: payment.cash_account_id as string,
     description: description ?? payment.notes ?? '',
