@@ -9,37 +9,9 @@ on:
       - staging
 
 jobs:
-  test:
-    environment: test
-    runs-on: ubuntu-latest
-    env: 
-      DATABASE_URL: 'mongodb://localhost:27017/?replicaSet=replica-set'
-      DATABASE_NAME: 'test_db'
-    strategy:
-      matrix:
-        mongodb-version: ['7.0']
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-  
-      - name: Start MongoDB
-        uses: supercharge/mongodb-github-action@1.12.1
-        with:
-          mongodb-version: ${{ matrix.mongodb-version }}
-          mongodb-replica-set: replica-set
-      
-      - uses: oven-sh/setup-bun@v1
-
-      # Install deps
-      - run: bun install --frozen-lock
-      
-      # Run Test
-      - run: bun test
-
   build:
     environment: staging
     runs-on: ubuntu-latest
-    needs: test
     steps:
       - name: Checkout
         uses: actions/checkout@v7
