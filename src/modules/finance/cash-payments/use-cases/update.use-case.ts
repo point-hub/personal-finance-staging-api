@@ -19,7 +19,7 @@ import type { IRetrieveRawRepository } from '../repositories/retrieve-raw.reposi
 import type { IUpdateRepository } from '../repositories/update.repository';
 import { updatePayRules } from '../rules/update-pay.rules';
 import { updateReceiveRules } from '../rules/update-receive.rules';
-import { buildJournalEntries } from '../utils/build-journal-entries';
+import { buildJournalPairs } from '../utils/build-journal-pairs';
 
 /**
  * Defines the input required to update an finance cashpayment record.
@@ -181,7 +181,7 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     log.debug('Create the journal entries.');
     await this.deps.journalService.reverse(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION, input.filter._id, input.authUser._id);
     await this.deps.journalService.posting(
-      buildJournalEntries(updatedRecord, input.filter._id, input.authUser._id),
+      buildJournalPairs(updatedRecord, input.filter._id, input.authUser._id),
     );
 
     log.debug('Rejecting update when no fields have changed.');

@@ -8,6 +8,7 @@ interface IAccountSeed {
   code: string;
   name: string;
   normal_balance?: NormalBalance; // inherited from parent when omitted
+  account_role?: string; // inherited from parent when omitted
   children?: IAccountSeed[]; // accounts with children are not postable
 }
 
@@ -21,16 +22,16 @@ const group = (
 const account = (
   code: string,
   name: string,
-  extra: Pick<IAccountSeed, 'normal_balance'> = {},
+  extra: Pick<IAccountSeed, 'normal_balance' | 'account_role'> = {},
 ): IAccountSeed => ({ code, name, ...extra });
 
 const accountTree: IAccountSeed[] = [
   group('10000', 'Asset', [
     group('11000', 'Current Asset', [
       group('11100', 'Cash & Bank', [
-        account('11101', 'Cash'),
+        account('11101', 'Cash', { account_role: 'cash' }),
         account('11102', 'Cash Bank Transfer'),
-        account('11103', 'Bank'),
+        account('11103', 'Bank', { account_role: 'bank' }),
       ]),
       group('11200', 'Supplies & Inventory', [
         account('11201', 'Supplies'),

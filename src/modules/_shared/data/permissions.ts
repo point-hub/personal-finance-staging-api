@@ -38,6 +38,7 @@ export const getPermissions = (): string[] => {
     'finance:allocation-report': ['module', 'read'],
     'accounting': ['module'],
     'accounting:general-ledger': ['module', 'read'],
+    'accounting:journals': ['module', 'read'],
   };
 
   return Object.entries(resources).flatMap(([resource, actions]) =>

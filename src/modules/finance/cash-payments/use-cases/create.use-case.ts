@@ -19,7 +19,7 @@ import { CreateFinanceCashPaymentEntity, type ICreateFinanceCashPayment } from '
 import type { ICreateRepository } from '../repositories/create.repository';
 import { createPayRules } from '../rules/create-pay.rules';
 import { createReceiveRules } from '../rules/create-receive.rules';
-import { buildJournalEntries } from '../utils/build-journal-entries';
+import { buildJournalPairs } from '../utils/build-journal-pairs';
 
 /**
  * Defines the input required to create an finance cashpayment record.
@@ -155,7 +155,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
 
     log.debug('Create the journal entries.');
     await this.deps.journalService.posting(
-      buildJournalEntries(financeCashPaymentEntity.data, createResponse.inserted_id, input.authUser._id),
+      buildJournalPairs(financeCashPaymentEntity.data, createResponse.inserted_id, input.authUser._id),
     );
 
     log.debug('Increment the code counter.');

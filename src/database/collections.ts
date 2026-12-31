@@ -1,3 +1,4 @@
+import { ACCOUNTING_JOURNALS_MODULE } from '@/modules/accounting/journals/constants';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import { COUNTERS_MODULE } from '@/modules/counters/constants';
 import { FINANCE_BANK_PAYMENTS_MODULE } from '@/modules/finance/bank-payments/constants';
@@ -29,4 +30,5 @@ export const COLLECTIONS = {
   MASTER_CHART_OF_ACCOUNTS_MODULE: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
   FINANCE_BANK_PAYMENTS_MODULE: FINANCE_BANK_PAYMENTS_MODULE.COLLECTION,
   FINANCE_CASH_PAYMENTS_MODULE: FINANCE_CASH_PAYMENTS_MODULE.COLLECTION,
+  ACCOUNTING_JOURNALS_MODULE: ACCOUNTING_JOURNALS_MODULE.COLLECTION,
 } as const;

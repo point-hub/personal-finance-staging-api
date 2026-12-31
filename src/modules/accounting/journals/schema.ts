@@ -82,6 +82,10 @@ export const schema: ISchema[] = [
           enum: ['posted', 'reversed', 'reversal'],
           description: 'State of the line.',
         },
+        pair_id: {
+          bsonType: 'string',
+          description: 'UUID shared by the debit and credit lines that offset each other.',
+        },
         created_at: {
           bsonType: 'date',
           description: 'Timestamp when the line was created.',

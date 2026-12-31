@@ -1,33 +1,42 @@
-
 import { type IPagination, type IPipeline, type IQuery, MongoQueryBuilder, MongoService } from '@point-hub/papi';
 import type { AggregateOptions, Db } from 'mongodb';
+
+import { COLLECTIONS } from '@/database/collections';
+import { MASTER_ALLOCATIONS_MODULE } from '@/modules/master/allocations/constants';
+import { MASTER_CHART_OF_ACCOUNTS_MODULE } from '@/modules/master/chart-of-accounts/constants';
+import { USERS_MODULE } from '@/modules/users/constants';
 
 import { ACCOUNTING_JOURNALS_MODULE } from '../constants';
 import type { IRetrieveOutput } from './retrieve.repository';
 
 /**
- * Defines the contract for retrieving multiple records with pagination.
+ * Defines the contract for retrieving multiple journal lines with pagination.
  */
 export interface IRetrieveManyRepository {
   handle(query?: IQuery): Promise<IRetrieveManyOutput>
 }
 
 /**
- * Represents the response of retrieving multiple records.
+ * Represents the response of retrieving multiple journal lines.
  */
 export interface IRetrieveManyOutput {
-  /** Retrieved records. */
+  /** Retrieved journal lines. */
   data: IRetrieveOutput[]
 
   /** Pagination metadata. */
   pagination: IPagination
 }
 
+/** Collections that post journals. Add new source modules here. */
+const SOURCE_COLLECTIONS = [
+  COLLECTIONS.FINANCE_CASH_PAYMENTS_MODULE,
+  COLLECTIONS.FINANCE_BANK_PAYMENTS_MODULE,
+];
+
 /**
- * Repository for retrieving multiple records with filtering, sorting, and pagination.
+ * Repository for retrieving journal lines with filtering, sorting, and pagination.
  *
- * Supports searching across multiple fields, filtering by individual fields,
- * and joining creator information from the users collection.
+ * Joins the chart of account and the creator of each line.
  */
 export class RetrieveManyRepository implements IRetrieveManyRepository {
   /**
@@ -42,25 +51,33 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
   ) { }
 
   /**
-   * Retrieves multiple records based on the provided query parameters.
-   *
-   * Applies query filters before pagination, then joins creator information
-   * and projects the selected fields after pagination.
+   * Retrieves journal lines based on the provided query parameters.
    *
    * @param query - Query parameters for filtering, sorting, and pagination.
-   * @returns Retrieved records and pagination metadata.
+   * @returns Retrieved journal lines and pagination metadata.
    */
   async handle(query?: IQuery): Promise<IRetrieveManyOutput> {
     const mongoService = new MongoService(this.database);
     const allowedFields = [
-      'code',
-      'name',
-      'notes',
-      'is_archived',
+      'date',
+      'source_type',
+      'source_id',
+      'source',
+      'chart_of_account_id',
+      'chart_of_account',
+      'subledger_type',
+      'subledger_id',
+      'subledger',
+      'allocation_id',
+      'allocation',
+      'description',
+      'debit',
+      'credit',
+      'status',
+      'pair_id',
       'created_at',
+      'created_by_id',
       'created_by',
-      'updated_at',
-      'updated_by',
     ];
     const fields = MongoQueryBuilder.resolveFields(query?.fields, allowedFields);
 
@@ -73,8 +90,10 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
       pageSize: query?.page_size,
       sort: query?.sort,
       afterPagination: [
-        ...this.pipeJoinUser('created_by'),
-        ...this.pipeJoinUser('updated_by'),
+        ...this.pipeJoinChartOfAccount(),
+        ...this.pipeJoinSource(),
+        ...this.pipeJoinUser(),
+        ...this.pipeJoinAllocation(),
         ...this.pipeProject(fields),
       ],
       aggregateOptions: {
@@ -93,9 +112,6 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
   /**
    * Builds MongoDB match stages from the provided query parameters.
    *
-   * Multiple filters are combined using `$and`, while general search
-   * across multiple fields uses `$or`.
-   *
    * @param query - Query parameters containing search filters.
    * @returns MongoDB aggregation match stages.
    */
@@ -103,85 +119,123 @@ export class RetrieveManyRepository implements IRetrieveManyRepository {
     const filters: Record<string, unknown>[] = [];
 
     if (!query) {
-      return filters;
+      return [];
     }
 
     // General search across multiple fields
-    if (query?.['search.all']) {
-      const searchRegex = { $regex: query?.['search.all'], $options: 'i' };
-      const fields = ['code', 'name'];
+    if (query['search.all']) {
+      // Escape special characters so the input is searched as plain text.
+      const keyword = String(query['search.all']).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = { $regex: keyword, $options: 'i' };
       filters.push({
-        $or: fields.map((field) => ({ [field]: searchRegex })),
+        $or: ['description', 'source_type', 'subledger_type'].map((field) => ({ [field]: searchRegex })),
       });
     }
 
     // Filter Date
-    MongoQueryBuilder.addDateRangeFilter(filters, 'created_at', query?.['filter.created_at_from'], query?.['filter.created_at_to']);
-    MongoQueryBuilder.addDateRangeFilter(filters, 'updated_at', query?.['filter.updated_at_from'], query?.['filter.updated_at_to']);
-
-    // Filter ObjectId
-    MongoQueryBuilder.addObjectIdFilter(filters, '_id', MongoQueryBuilder.getQueryString(query, 'filter._id'));
+    MongoQueryBuilder.addDateRangeFilter(filters, 'date', query['filter.date_from'], query['filter.date_to']);
+    MongoQueryBuilder.addDateRangeFilter(filters, 'created_at', query['filter.created_at_from'], query['filter.created_at_to']);
 
     // Filter Regex
-    MongoQueryBuilder.addRegexFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'search.code'));
-    MongoQueryBuilder.addRegexFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'search.name'));
-    
-    // Filter Exact
-    MongoQueryBuilder.addExactFilter(filters, 'code', MongoQueryBuilder.getQueryString(query, 'filter.code'));
-    MongoQueryBuilder.addExactFilter(filters, 'name', MongoQueryBuilder.getQueryString(query, 'filter.name'));
-    
-    // Filter Boolean
-    MongoQueryBuilder.addBooleanFilter(filters, 'is_archived', MongoQueryBuilder.getQueryString(query, 'filter.is_archived'));
+    MongoQueryBuilder.addRegexFilter(filters, 'description', MongoQueryBuilder.getQueryString(query, 'search.description'));
+
+    // Filter Number
+    MongoQueryBuilder.addNumberFilter(filters, 'debit', MongoQueryBuilder.getQueryString(query, 'filter.debit'));
+    MongoQueryBuilder.addNumberFilter(filters, 'credit', MongoQueryBuilder.getQueryString(query, 'filter.credit'));
+
+    // Filter ObjectId
+    for (const field of ['_id', 'source_id', 'chart_of_account_id', 'allocation_id', 'subledger_id', 'created_by_id']) {
+      MongoQueryBuilder.addObjectIdFilter(filters, field, MongoQueryBuilder.getQueryString(query, `filter.${field}`));
+    }
 
     return filters.length > 0 ? [{ $match: { $and: filters } }] : [];
   }
 
   /**
-   * Builds aggregation stages to join user information from the users collection.
-   *
-   * Uses the specified field to find the corresponding user and includes their
-   * ID, name, username, and email in the response field.
-   *
-   * Preserves the document when no matching user is found.
-   *
-   * @param field - User reference field name (e.g. `created_by`, `updated_by`).
-   * @returns MongoDB lookup and unwind stages.
+   * Joins the allocation of the line.
+   * Preserves the line when it has no allocation, such as a cash line.
    */
-  private pipeJoinUser(field: 'created_by' | 'updated_by'): IPipeline[] {
+  private pipeJoinAllocation(): IPipeline[] {
     return [
       {
         $lookup: {
-          from: 'users',
-          let: { userId: `$${field}_id` },
-          pipeline: [
-            { $match: { $expr: { $eq: ['$_id', '$$userId'] } } },
-            {
-              $project: {
-                _id: 1,
-                name: 1,
-                username: 1,
-                email: 1,
-              },
-            },
-          ],
-          as: field,
+          from: MASTER_ALLOCATIONS_MODULE.COLLECTION,
+          localField: 'allocation_id',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 1, code: 1, name: 1 } }],
+          as: 'allocation',
         },
       },
+      { $unwind: { path: '$allocation', preserveNullAndEmptyArrays: true } },
+    ];
+  }
+
+  /** Joins the document that posted the line, whichever collection it is in. */
+  private pipeJoinSource(): IPipeline[] {
+    return [
+      ...SOURCE_COLLECTIONS.map((collection) => ({
+        $lookup: {
+          from: collection,
+          localField: 'source_id',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 1, code: 1 } }],
+          as: `source_${collection}`,
+        },
+      })),
       {
-        $unwind: {
-          path: `$${field}`,
-          preserveNullAndEmptyArrays: true,
+        $addFields: {
+          source: {
+            $first: {
+              $concatArrays: SOURCE_COLLECTIONS.map((collection) => `$source_${collection}`),
+            },
+          },
         },
       },
     ];
   }
 
   /**
+   * Joins the code and name of the chart of account.
+   * Preserves the line when no matching account is found.
+   */
+  private pipeJoinChartOfAccount(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: MASTER_CHART_OF_ACCOUNTS_MODULE.COLLECTION,
+          localField: 'chart_of_account_id',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 1, code: 1, name: 1 } }],
+          as: 'chart_of_account',
+        },
+      },
+      { $unwind: { path: '$chart_of_account', preserveNullAndEmptyArrays: true } },
+    ];
+  }
+
+  /**
+   * Joins the user who created the line.
+   * Preserves the line when no matching user is found.
+   */
+  private pipeJoinUser(): IPipeline[] {
+    return [
+      {
+        $lookup: {
+          from: USERS_MODULE.COLLECTION,
+          localField: 'created_by_id',
+          foreignField: '_id',
+          pipeline: [{ $project: { _id: 1, name: 1, username: 1, email: 1 } }],
+          as: 'created_by',
+        },
+      },
+      { $unwind: { path: '$created_by', preserveNullAndEmptyArrays: true } },
+    ];
+  }
+
+  /**
    * Builds the aggregation projection stage.
    *
-   * Includes only the fields required by the retrieve-many response,
-   * excluding all other fields from the response documents.
-   *
+   * @param fields - Fields to include in the response.
    * @returns MongoDB projection stage.
    */
   private pipeProject(fields: string[]): IPipeline[] {

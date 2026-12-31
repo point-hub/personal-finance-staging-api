@@ -12,7 +12,7 @@ import { CreateManyRepository } from './repositories/create-many.repository';
  * Provides methods to generate and persist single or multiple
  * master supplier records using Faker.
  */
-export default class MasterSupplierFactory extends BaseFactory < IMasterSupplier > {
+export default class MasterSupplierFactory extends BaseFactory<IMasterSupplier> {
   /**
    * Creates a new master supplier factory instance.
    *
@@ -32,7 +32,7 @@ export default class MasterSupplierFactory extends BaseFactory < IMasterSupplier
     const now = new Date();
 
     return {
-      code: 'MASTER/SUPPLIER/' + faker.number.int({ min: 1, max: 99999 }).toString().padStart(5, '0'),
+      code: 'M/SP/' + faker.number.int({ min: 1, max: 99999 }).toString().padStart(5, '0'),
       name: faker.person.fullName(),
       notes: faker.lorem.words(),
       is_archived: false,

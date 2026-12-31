@@ -44,13 +44,14 @@ export default class DbSeedCommand extends BaseCommand {
   }
 
   private async reset(options: Record<string, unknown>) {
+    await this.resetCollection(COLLECTIONS.ACCOUNTING_JOURNALS_MODULE, options);
+    await this.resetCollection(COLLECTIONS.FINANCE_BANK_PAYMENTS_MODULE, options);
+    await this.resetCollection(COLLECTIONS.FINANCE_CASH_PAYMENTS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_SUPPLIER_GROUPS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_SUPPLIERS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_CUSTOMERS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_ALLOCATIONS_MODULE, options);
     await this.resetCollection(COLLECTIONS.MASTER_CHART_OF_ACCOUNTS_MODULE, options);
-    await this.resetCollection(COLLECTIONS.FINANCE_BANK_PAYMENTS_MODULE, options);
-    await this.resetCollection(COLLECTIONS.FINANCE_CASH_PAYMENTS_MODULE, options);
     await this.resetCollection(COLLECTIONS.COUNTERS, options);
     await this.resetCollection(COLLECTIONS.AUDIT_LOGS, options);
     await this.resetCollection(COLLECTIONS.PERMISSIONS, options);
