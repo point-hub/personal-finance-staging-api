@@ -5,34 +5,11 @@ import { type IJournal, JournalEntity } from '../entities/entity';
 import { CreateManyRepository } from '../repositories/create-many.repository';
 import { toDebitCredit } from '../utils/to-debit-credit';
 
-/**
- * Temporary ID of the differences_expense chart of account.
- * TODO: replace with the account chosen by the user.
- */
-const DIFF_CHART_OF_ACCOUNT_ID = '000000000000000000000d1f';
-
 /** Largest difference posted to the diff account. Larger ones are rejected. */
 const MAX_DIFF = 1;
 
-/** Contract for journal operations. */
-export interface IJournalService {
-  /**
-   * Posts the lines of one journal entry.
-   *
-   * @param journalEntries - Debit and credit lines of one transaction.
-   * @returns IDs and number of the inserted lines.
-   */
-  entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
-
-  /**
-   * Cancels all posted lines of a document.
-   *
-   * @param sourceType - Type of the source document.
-   * @param sourceId - ID of the source document.
-   * @param userId - User who triggers the reversal.
-   */
-  reverse(sourceType: string, sourceId: string, userId?: string): Promise<void>
-}
+/** Returns the account that receives differences, taken from settings. */
+export type IGetDiffAccountId = () => Promise<string | undefined>;
 
 /**
  * Input data for one journal line. The service sets the status.
@@ -68,10 +45,12 @@ export class JournalService implements IJournalService {
   /**
    * @param database - MongoDB database instance.
    * @param options - MongoDB options. Pass the transaction session here.
+   * @param getDiffAccountId - Reads the differences account from settings.
    */
   constructor(
     public database: Db,
     public options?: Record<string, unknown>,
+    public getDiffAccountId?: IGetDiffAccountId,
   ) {
     this.createManyRepository = new CreateManyRepository(this.database, this.options);
   }
@@ -105,18 +84,18 @@ export class JournalService implements IJournalService {
     }
 
     const reversals: IJournalEntries[] = postedLines.map((line) => ({
-      date: line['date'],
+      date: line.date,
       source_type: sourceType,
       source_id: sourceId,
-      chart_of_account_id: String(line['chart_of_account_id']),
+      chart_of_account_id: String(line.chart_of_account_id),
       // Add optional fields only when the original line has them.
-      ...(line['allocation_id'] && { allocation_id: String(line['allocation_id']) }),
-      ...(line['subledger_type'] && { subledger_type: line['subledger_type'] }),
-      ...(line['subledger_id'] && { subledger_id: String(line['subledger_id']) }),
+      ...(line.allocation_id && { allocation_id: String(line.allocation_id) }),
+      ...(line.subledger_type && { subledger_type: line.subledger_type }),
+      ...(line.subledger_id && { subledger_id: String(line.subledger_id) }),
       created_by_id: userId,
-      description: `[Reversal] ${line['description'] ?? ''}`.trim(),
-      debit: line['credit'],
-      credit: line['debit'],
+      description: `[Reversal] ${line.description ?? ''}`.trim(),
+      debit: line.credit,
+      credit: line.debit,
     }));
 
     await this.insert(reversals, 'reversal');
@@ -138,7 +117,9 @@ export class JournalService implements IJournalService {
     }
 
     journalEntries.forEach((line) => this.validateLine(line));
-    const balanced = this.handleFloatingDiff(journalEntries);
+    // Read the setting only when there is a difference.
+    const diffAccountId = this.getDiff(journalEntries) === 0 ? undefined : await this.getDiffAccountId?.();
+    const balanced = this.handleFloatingDiff(journalEntries, diffAccountId);
     const diff = this.getDiff(balanced);
 
     if (diff !== 0) {
@@ -154,11 +135,15 @@ export class JournalService implements IJournalService {
   }
 
   /** Adds a line to the diff account when the difference is within MAX_DIFF. */
-  private handleFloatingDiff(journalEntries: IJournalEntries[]): IJournalEntries[] {
+  private handleFloatingDiff(journalEntries: IJournalEntries[], diffAccountId?: string): IJournalEntries[] {
     const diff = this.getDiff(journalEntries);
 
     if (diff === 0 || Math.abs(diff) > MAX_DIFF) {
       return journalEntries;
+    }
+
+    if (!diffAccountId) {
+      throw new Error('Differences account is not set in settings.');
     }
 
     const { date, source_type, source_id, created_by_id } = journalEntries[0];
@@ -170,7 +155,7 @@ export class JournalService implements IJournalService {
         source_type,
         source_id,
         created_by_id,
-        chart_of_account_id: DIFF_CHART_OF_ACCOUNT_ID,
+        chart_of_account_id: diffAccountId,
         description: 'Rounding difference',
         // Opposite of the difference, so the entry balances.
         ...toDebitCredit(-diff),

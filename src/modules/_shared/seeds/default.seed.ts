@@ -14,6 +14,9 @@ import { getCounters } from '../data/counters';
 import { getPermissions } from '../data/permissions';
 import { getSettings } from '../data/settings';
 
+/** Code of the account that receives rounding differences (Other Expense). */
+const DIFFERENCES_ACCOUNT_CODE = '52206';
+
 export const seed = async (database: Db, options: Record<string, unknown>) => {
   console.info('[seed] counters');
   const counterFactory = new CounterFactory(database, options);
@@ -72,9 +75,22 @@ export const seed = async (database: Db, options: Record<string, unknown>) => {
   console.info('please change your password immediately');
   console.info('-----------------------------------------------');
 
+  console.info('[seed] chart of accounts');
+  const chartOfAccountFactory = new MasterChartOfAccountFactory(database, options);
+  const accounts = getChartOfAccounts(responseCreateUser.inserted_id);
+  await chartOfAccountFactory.sequence(accounts).createMany(accounts.length);
+
+  const differencesAccount = accounts.find((account) => account.code === DIFFERENCES_ACCOUNT_CODE);
+  if (!differencesAccount) {
+    throw new Error(`Account ${DIFFERENCES_ACCOUNT_CODE} not found.`);
+  }
+
   console.info('[seed] settings');
   const settingFactory = new SettingFactory(database, options);
-  const settings = getSettings();
+  const settings = [
+    ...getSettings(),
+    { differences_account_id: differencesAccount._id },
+  ];
   for (const setting of settings) {
     settingFactory.state({
       user_id: responseCreateUser.inserted_id,
@@ -84,9 +100,4 @@ export const seed = async (database: Db, options: Record<string, unknown>) => {
     });
     await settingFactory.create();
   }
-
-  console.info('[seed] chart of accounts');
-  const chartOfAccountFactory = new MasterChartOfAccountFactory(database, options);
-  const accounts = getChartOfAccounts(responseCreateUser.inserted_id);
-  await chartOfAccountFactory.sequence(accounts).createMany(accounts.length);
 };
