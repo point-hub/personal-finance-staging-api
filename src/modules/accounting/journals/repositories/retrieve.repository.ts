@@ -25,7 +25,7 @@ export interface IRetrieveRepository {
 export type IRetrieveOutput = Omit<IAccountingJournal, 'created_by_id' | 'updated_by_id'> & {
   created_by: IUserReference
   updated_by: IUserReference
-} & Required<Pick<IAccountingJournal, 'code' | 'name'>>
+}
 
 /**
  * Repository for retrieving a single record.

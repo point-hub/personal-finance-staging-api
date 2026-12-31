@@ -21,7 +21,7 @@ export interface IRetrieveRawRepository {
 /**
  * Represents the output of a retrieved record.
  */
-export type IRetrieveRawOutput = IAccountingJournal & Required<Pick<IAccountingJournal, 'code' | 'name'>>
+export type IRetrieveRawOutput = IAccountingJournal
 
 /**
  * Repository for retrieving a single record from MongoDB.
