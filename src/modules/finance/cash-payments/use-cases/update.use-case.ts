@@ -8,9 +8,9 @@ import type { IUserAgent } from '@/modules/_shared/types/user-agent.type';
 import { hasAccess } from '@/modules/_shared/utils/authorization.utils';
 import { logger } from '@/modules/_shared/utils/logger.utils';
 import type { IAblyService } from '@/modules/ably/services/ably.service';
+import type { IAccountingJournalService } from '@/modules/accounting/journals/services/journal.service';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.service';
-import type { IJournalService } from '@/modules/journals/services/journal.service';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
@@ -75,7 +75,8 @@ export interface IDeps {
   /** Service for checking unique field constraints. */
   uniqueValidationService: IUniqueValidationService
 
-  journalService: IJournalService
+  /** Service for posting and reversing accounting journal entries. */
+  journalService: IAccountingJournalService
 }
 
 /**
@@ -179,7 +180,7 @@ export class UpdateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
 
     log.debug('Create the journal entries.');
     await this.deps.journalService.reverse(FINANCE_CASH_PAYMENTS_MODULE.COLLECTION, input.filter._id, input.authUser._id);
-    await this.deps.journalService.entry(
+    await this.deps.journalService.posting(
       buildJournalEntries(updatedRecord, input.filter._id, input.authUser._id),
     );
 

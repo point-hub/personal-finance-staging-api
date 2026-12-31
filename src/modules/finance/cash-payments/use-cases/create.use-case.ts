@@ -8,10 +8,10 @@ import type { IUserAgent } from '@/modules/_shared/types/user-agent.type';
 import { hasAccess } from '@/modules/_shared/utils/authorization.utils';
 import { logger } from '@/modules/_shared/utils/logger.utils';
 import type { IAblyService } from '@/modules/ably/services/ably.service';
+import type { IAccountingJournalService } from '@/modules/accounting/journals/services/journal.service';
 import { AUDIT_LOGS_MODULE } from '@/modules/audit-logs/constants';
 import type { IAuditLogService } from '@/modules/audit-logs/services/audit-log.service';
 import type { ICodeGeneratorService } from '@/modules/counters/services/code-generator.service';
-import type { IJournalService } from '@/modules/journals/services/journal.service';
 import type { IAuthUser } from '@/modules/users/entities/entity';
 
 import { FINANCE_CASH_PAYMENTS_MODULE } from '../constants';
@@ -66,7 +66,8 @@ export interface IDeps {
   /** Service for validating input against schema rules. */
   schemaValidationService: ISchemaValidationService
 
-  journalService: IJournalService
+  /** Service for posting and reversing accounting journal entries. */
+  journalService: IAccountingJournalService
 }
 
 /**
@@ -153,7 +154,7 @@ export class CreateUseCase extends BaseUseCase<IInput, IDeps, ISuccessData> {
     const createResponse = await this.deps.createRepository.handle(financeCashPaymentEntity.data);
 
     log.debug('Create the journal entries.');
-    await this.deps.journalService.entry(
+    await this.deps.journalService.posting(
       buildJournalEntries(financeCashPaymentEntity.data, createResponse.inserted_id, input.authUser._id),
     );
 

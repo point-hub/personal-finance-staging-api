@@ -4,11 +4,11 @@ import { runInTransaction, UseCaseFailed } from '@/database/transaction';
 import { SchemaValidationService } from '@/modules/_shared/services/schema-validation.service';
 import { UniqueValidationService } from '@/modules/_shared/services/unique-validation.service';
 import { AblyService } from '@/modules/ably/services/ably.service';
+import { JournalService } from '@/modules/accounting/journals/services/journal.service';
 import { AuditLogService } from '@/modules/audit-logs/services/audit-log.service';
 import { DuplicateRequestError } from '@/modules/idempotency/errors';
 import { handleDuplicateRequest } from '@/modules/idempotency/helpers/handle-duplicate-request.helper';
 import { buildIdempotencyService } from '@/modules/idempotency/services/idempotency.service';
-import { JournalService } from '@/modules/journals/services/journal.service';
 
 import { RetrieveRawRepository } from '../repositories/retrieve-raw.repository';
 import { UpdateRepository } from '../repositories/update.repository';

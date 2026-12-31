@@ -3,6 +3,7 @@ import express, { type Express, type Request, type Response } from 'express';
 
 import { EmailService } from './modules/_shared/services/email.service';
 import ablyRouter from './modules/ably/router';
+import accountingJournalRouter from './modules/accounting/journals/router';
 import auditLogRouter from './modules/audit-logs/router';
 import counterRouter from './modules/counters/router';
 import financeBankPaymentRouter from './modules/finance/bank-payments/router';
@@ -51,6 +52,7 @@ export default async function (baseRouterInput: IBaseRouterInput) {
   app.use('/v1/master/allocations', await masterAllocationRouter(baseRouterInput));
   app.use('/v1/finance/cash-payments', await financeCashPaymentRouter(baseRouterInput));
   app.use('/v1/finance/bank-payments', await financeBankPaymentRouter(baseRouterInput));
+  app.use('/v1/accounting/journals', await accountingJournalRouter(baseRouterInput));
 
 
   /**
