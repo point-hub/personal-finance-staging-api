@@ -11,6 +11,26 @@ const MAX_DIFF = 1;
 /** Returns the account that receives differences, taken from settings. */
 export type IGetDiffAccountId = () => Promise<string | undefined>;
 
+/** Contract for journal operations. */
+export interface IJournalService {
+  /**
+   * Posts the lines of one journal entry.
+   *
+   * @param journalEntries - Debit and credit lines of one transaction.
+   * @returns IDs and number of the inserted lines.
+   */
+  entry(journalEntries: IJournalEntries[]): Promise<ICreateManyResponse>
+
+  /**
+   * Cancels all posted lines of a document.
+   *
+   * @param sourceType - Type of the source document.
+   * @param sourceId - ID of the source document.
+   * @param userId - User who triggers the reversal.
+   */
+  reverse(sourceType: string, sourceId: string, userId?: string): Promise<void>
+}
+
 /**
  * Input data for one journal line. The service sets the status.
  */
@@ -84,18 +104,18 @@ export class JournalService implements IJournalService {
     }
 
     const reversals: IJournalEntries[] = postedLines.map((line) => ({
-      date: line.date,
+      date: line['date'],
       source_type: sourceType,
       source_id: sourceId,
-      chart_of_account_id: String(line.chart_of_account_id),
+      chart_of_account_id: String(line['chart_of_account_id']),
       // Add optional fields only when the original line has them.
-      ...(line.allocation_id && { allocation_id: String(line.allocation_id) }),
-      ...(line.subledger_type && { subledger_type: line.subledger_type }),
-      ...(line.subledger_id && { subledger_id: String(line.subledger_id) }),
+      ...(line['allocation_id'] && { allocation_id: String(line['allocation_id']) }),
+      ...(line['subledger_type'] && { subledger_type: line['subledger_type'] }),
+      ...(line['subledger_id'] && { subledger_id: String(line['subledger_id']) }),
       created_by_id: userId,
-      description: `[Reversal] ${line.description ?? ''}`.trim(),
-      debit: line.credit,
-      credit: line.debit,
+      description: `[Reversal] ${line['description'] ?? ''}`.trim(),
+      debit: line['credit'],
+      credit: line['debit'],
     }));
 
     await this.insert(reversals, 'reversal');
